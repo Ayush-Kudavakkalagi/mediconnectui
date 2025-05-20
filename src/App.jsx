@@ -13,6 +13,7 @@ import DocDashboard from './components/Doctors/DocDashboard'
 import Logout from './components/Logout'
 import Vacancies from './components/Hospital/Vacancies'
 import DisplayVacancies from './components/Doctors/DisplayVacancies'
+import Footer from './components/footer'
 
 
 function App() {
@@ -24,13 +25,24 @@ function App() {
 
         <Routes>
 
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={
+            <>
+            <Home />
+            <Footer/>
+            </>
+            } />
           <Route path="/about" element={
             <>
               <About />
+              <Footer/>
             </>
           } />
-          <Route path="/contact" element={<ContactUs />} />
+          <Route path="/contact" element={
+            <>
+            <ContactUs />
+            <Footer/>
+            </>
+          } />
           <Route path="/HospRegForm" element={<HospRegForm />} />
           <Route path="/HospLogin" element={<HospLogin />} />
           <Route path="/DocRegForm" element={<DocRegForm />} />
