@@ -94,8 +94,9 @@
   gap: 0.34rem;
   padding: 0.26rem 0.78rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   font-size: 0.76rem;
   font-weight: 700;
   color: #0f5ec2;
@@ -117,10 +118,12 @@
   padding: 2rem 1.8rem;
   overflow: visible;
   background: linear-gradient(
-    135deg,
-    rgba(224, 242, 254, 0.62) 0%,
-    rgba(255, 255, 255, 0.44) 100%
+    145deg,
+    rgba(245, 247, 254, 0.88) 0%,
+    rgba(226, 239, 254, 0.78) 100%
   );
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 .hp-sup-hero-glow {
@@ -169,10 +172,11 @@
   gap: 0.65rem;
   padding: 0.72rem 1.1rem;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--glass-gradient-strong);
   backdrop-filter: blur(18px);
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 12px 30px rgba(15, 72, 162, 0.12);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-highlight);
+  box-shadow: var(--glass-hover-shadow);
 }
 
 .hp-sup-search-box .material-symbols-outlined {
@@ -206,10 +210,11 @@
   z-index: 95;
   padding: 0.55rem;
   border-radius: 18px;
-  background: rgba(242, 249, 255, 0.96);
-  backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 22px 48px rgba(10, 42, 94, 0.22);
+  background: var(--glass-gradient-strong);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid var(--glass-highlight);
+  box-shadow: var(--glass-hover-shadow);
   max-height: 360px;
   overflow-y: auto;
   text-align: left;
@@ -290,13 +295,14 @@
   gap: 0.3rem;
   padding: 0.32rem 0.72rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #0b4db8;
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.16s ease, background-color 0.16s ease;
+  transition: transform 0.16s ease, background 0.16s ease;
 }
 
 .hp-sup-popular-chip .material-symbols-outlined {
@@ -305,7 +311,7 @@
 
 .hp-sup-popular-chip:hover {
   transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--glass-gradient-strong);
 }
 
 /* ==================== CATEGORIES GRID ==================== */
@@ -330,7 +336,7 @@
 
 .hp-sup-cat-card.is-selected {
   border-color: rgba(20, 116, 230, 0.52);
-  background: rgba(224, 242, 254, 0.55);
+  background: linear-gradient(148deg, rgba(245, 247, 254, 0.92), rgba(214, 232, 254, 0.82));
 }
 
 .hp-sup-cat-top {
@@ -356,7 +362,8 @@
 .hp-sup-cat-count {
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
   font-size: 0.72rem;
   font-weight: 800;
   color: #0b4db8;
@@ -409,8 +416,9 @@
   gap: 0.6rem;
   padding: 0.8rem 0.95rem;
   border-radius: 15px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: rgba(255, 255, 255, 0.38);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #274472;
   font-size: 0.85rem;
   font-weight: 700;
@@ -419,9 +427,10 @@
 }
 
 .hp-sup-guide-tab.is-active {
-  background: linear-gradient(135deg, rgba(20, 116, 230, 0.2), rgba(255, 255, 255, 0.72));
-  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(135deg, rgba(20, 116, 230, 0.18), rgba(245, 247, 254, 0.94));
+  border-color: var(--glass-highlight);
   color: #09224a;
+  box-shadow: var(--glass-hover-shadow);
 }
 
 .hp-sup-g-arrow {
@@ -486,8 +495,9 @@
   gap: 0.65rem;
   padding: 0.58rem 0.8rem;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   font-size: 0.84rem;
   color: #274472;
   cursor: pointer;
@@ -554,8 +564,9 @@
   gap: 0.35rem;
   padding: 0.38rem 0.78rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #365278;
   font-size: 0.78rem;
   font-weight: 700;
@@ -583,14 +594,16 @@
 
 .hp-sup-faq-item {
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   overflow: hidden;
 }
 
 .hp-sup-faq-item.is-open {
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--glass-gradient-strong);
   border-color: rgba(20, 116, 230, 0.32);
+  box-shadow: var(--glass-hover-shadow);
 }
 
 .hp-sup-faq-trigger {
@@ -654,8 +667,8 @@
   gap: 0.25rem;
   padding: 0.24rem 0.58rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
   color: #365278;
   font-size: 0.74rem;
   font-weight: 700;
@@ -781,8 +794,9 @@
 .hp-sup-art-steps-box {
   padding: 0.95rem 1.05rem;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 .hp-sup-art-steps-box h4,
@@ -856,8 +870,9 @@
   gap: 0.36rem;
   padding: 0.42rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #0b4db8;
   font-size: 0.78rem;
   font-weight: 700;
@@ -868,10 +883,12 @@
 .hp-sup-cta-banner {
   padding: 1.3rem 1.45rem;
   background: linear-gradient(
-    135deg,
-    rgba(20, 116, 230, 0.16) 0%,
-    rgba(255, 255, 255, 0.52) 100%
+    145deg,
+    rgba(245, 247, 254, 0.9) 0%,
+    rgba(220, 236, 254, 0.78) 100%
   );
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -980,8 +997,9 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.46);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #163a6b;
   display: inline-flex;
   align-items: center;
@@ -1028,8 +1046,9 @@
 .hp-sup-form-section {
   padding: 0.95rem 1rem;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -1132,8 +1151,9 @@
 .hp-sup-tkt-meta-grid > div {
   padding: 0.7rem 0.85rem;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1149,7 +1169,9 @@
 .hp-sup-repro-box {
   padding: 0.8rem 0.95rem;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   font-size: 0.82rem;
   color: #274472;
   display: flex;
@@ -1176,8 +1198,9 @@
 .hp-sup-conv-item {
   padding: 0.8rem 0.95rem;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -1299,8 +1322,9 @@
   gap: 0.6rem;
   padding: 0.72rem 0.9rem;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: var(--glass-gradient-soft);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 .hp-sup-service-left {
@@ -1344,8 +1368,9 @@
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-gradient-soft);
+  box-shadow: var(--glass-shadow);
   color: #94a3b8;
   display: inline-flex;
   align-items: center;

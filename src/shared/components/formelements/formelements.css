@@ -30,14 +30,16 @@
   padding: 0.68rem 0.95rem;
   font-size: 0.9rem;
   color: #162b4d;
-  background: rgba(255, 255, 255, 0.42);
+  background: var(--glass-gradient-soft, rgba(245, 247, 254, 0.70));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.7));
+  border: 1px solid rgba(176, 196, 232, 0.56);
   border-radius: 12px;
   outline: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 1px 2px rgba(69, 94, 150, 0.05);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .hp-control.has-icon {
@@ -46,9 +48,11 @@
 
 .hp-control:focus,
 .hp-select-trigger.is-open {
-  background: rgba(255, 255, 255, 0.64);
-  border-color: rgba(20, 116, 230, 0.72);
-  box-shadow: 0 0 0 3px rgba(20, 116, 230, 0.14);
+  background: var(--glass-gradient-strong, rgba(245, 247, 254, 0.92));
+  border-color: rgba(20, 116, 230, 0.68);
+  box-shadow:
+    0 0 0 3px rgba(20, 116, 230, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
 }
 
 /* Custom Glass Select Trigger & Floating Frosted Dropdown */
@@ -93,13 +97,11 @@
   flex-direction: column;
   gap: 0.22rem;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.54);
+  background: var(--glass-gradient-strong, rgba(245, 247, 254, 0.92));
   backdrop-filter: blur(26px) saturate(165%);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.86);
-  box-shadow:
-    0 18px 44px rgba(15, 72, 162, 0.14),
-    inset 0 1px 1px rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--glass-highlight, rgba(255, 255, 255, 0.92));
+  box-shadow: var(--glass-hover-shadow);
   animation: hpGlassDropIn 0.16s ease;
 }
 
@@ -139,14 +141,18 @@
 }
 
 .hp-glass-select-option:hover {
-  background: rgba(255, 255, 255, 0.54);
-  border-color: rgba(255, 255, 255, 0.78);
+  background: rgba(20, 116, 230, 0.1);
+  border-color: rgba(20, 116, 230, 0.18);
   color: #0f5ec2;
 }
 
 .hp-glass-select-option.is-selected {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(
+    135deg,
+    rgba(20, 116, 230, 0.16) 0%,
+    rgba(245, 247, 254, 0.92) 100%
+  );
+  border-color: var(--glass-highlight);
   color: #0a4eb8;
   font-weight: 700;
   box-shadow:
@@ -177,17 +183,20 @@
   justify-content: space-between;
   gap: 0.85rem;
   padding: 0.75rem 1rem;
-  border: 1.5px dashed rgba(20, 116, 230, 0.45);
+  border: 1.5px dashed rgba(20, 116, 230, 0.42);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--glass-gradient-soft);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow);
   cursor: pointer;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .hp-file-drop:hover {
   border-color: #1474e6;
-  background: rgba(255, 255, 255, 0.54);
+  background: var(--glass-gradient-strong);
+  box-shadow: var(--glass-hover-shadow);
 }
 
 .hp-file-drop-info {
@@ -220,13 +229,22 @@
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.44);
+  background: var(--glass-gradient-soft);
   backdrop-filter: blur(12px);
-  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(176, 196, 232, 0.54);
   border-radius: 999px;
   padding: 0.42rem 0.95rem;
   gap: 0.5rem;
-  box-shadow: 0 4px 14px rgba(30, 90, 160, 0.05);
+  box-shadow:
+    0 4px 14px rgba(69, 94, 150, 0.05),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+}
+
+.hp-search-box:focus-within {
+  background: var(--glass-gradient-strong);
+  border-color: rgba(20, 116, 230, 0.65);
+  box-shadow: 0 0 0 3px rgba(20, 116, 230, 0.12);
 }
 
 .hp-search-box .material-symbols-outlined {

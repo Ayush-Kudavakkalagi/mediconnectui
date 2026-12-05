@@ -17,11 +17,11 @@
   gap: 0.75rem;
   padding: 0.78rem 1rem;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--glass-gradient-strong);
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: 0 14px 34px rgba(9, 34, 74, 0.16);
+  border: 1px solid var(--glass-highlight);
+  box-shadow: var(--glass-hover-shadow);
   font-size: 0.87rem;
   font-weight: 600;
   color: #0b2b5c;
@@ -86,10 +86,12 @@
 .hp-empty-state {
   text-align: center;
   padding: 2.5rem 1.25rem;
-  border-radius: 16px;
-  border: 1px dashed rgba(20, 116, 230, 0.35);
-  background: rgba(255, 255, 255, 0.28);
-  backdrop-filter: blur(12px);
+  border-radius: var(--glass-radius, 18px);
+  border: 1px dashed rgba(20, 116, 230, 0.32);
+  background: var(--glass-gradient-soft);
+  backdrop-filter: blur(var(--glass-blur, 18px)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 18px)) saturate(150%);
+  box-shadow: var(--glass-shadow);
 }
 
 .hp-empty-state .material-symbols-outlined {
