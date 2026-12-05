@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import doctorHeroImg from '../../assets/doctor-hero.jpg';
+import doctorHeroImg from '../../../assets/doctor-hero.jpg';
 
 const doctorCards = [
   {

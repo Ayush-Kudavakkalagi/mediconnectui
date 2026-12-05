@@ -6,9 +6,16 @@ import {
   summarizeWeeklySchedule,
 } from '../../shared/services/hospitalDoctorService';
 import {
+  createAppointmentRecord,
+  hasDoctorSlotConflict,
+  INACTIVE_SLOT_STATUSES,
+  isValidStatusTransition,
   loadPersistedAppointments,
+  normalizeAppointmentRecord,
+  rescheduleAppointmentRecord,
   savePersistedAppointments,
   transitionAppointmentStatus,
+  updateAppointmentRecord,
 } from '../../shared/services/hospitalAppointmentService';
 import { loadPersistedPatients } from '../../shared/services/hospitalPatientService';
 import { loadPersistedHospitalProfile } from '../../shared/services/hospitalProfileService';
@@ -245,6 +252,28 @@ export const loadDoctorWorkspaceBundle = () => {
   };
 };
 
+export const DOCTOR_STATUS_TRANSITIONS = {
+  Scheduled: ['Confirmed', 'Checked In', 'Cancelled', 'No Show'],
+  Confirmed: ['Checked In', 'Cancelled', 'No Show'],
+  'Checked In': ['In Consultation', 'Cancelled'],
+  Waiting: ['In Consultation', 'Cancelled'],
+  'In Consultation': ['Completed'],
+  Completed: [],
+  Cancelled: [],
+  'No Show': [],
+};
+
+export const isDoctorTransitionAllowed = (currentStatus, nextStatus) => {
+  if (!nextStatus || currentStatus === nextStatus) return false;
+  if (currentStatus === 'Waiting') {
+    return DOCTOR_STATUS_TRANSITIONS.Waiting.includes(nextStatus);
+  }
+  return isValidStatusTransition(currentStatus, nextStatus);
+};
+
+export const getDoctorValidNextStatuses = (currentStatus) =>
+  DOCTOR_STATUS_TRANSITIONS[currentStatus] || [];
+
 export const persistDoctorAppointmentTransition = (
   appointments,
   appointmentId,
@@ -252,13 +281,154 @@ export const persistDoctorAppointmentTransition = (
   note,
   actorName
 ) => {
-  const updated = appointments.map((item) =>
-    item.id === appointmentId
-      ? transitionAppointmentStatus(item, nextStatus, note, actorName || 'Attending Physician')
-      : item
-  );
+  const actor = actorName || 'Attending Physician';
+  const updated = appointments.map((item) => {
+    if (item.id !== appointmentId) return item;
+    if (!isDoctorTransitionAllowed(item.status, nextStatus)) {
+      throw new Error(`Invalid status transition from "${item.status}" to "${nextStatus}".`);
+    }
+    if (item.status === 'Waiting') {
+      const nowIso = new Date().toISOString();
+      return normalizeAppointmentRecord({
+        ...item,
+        status: nextStatus,
+        updatedAt: nowIso,
+        statusHistory: [
+          ...(item.statusHistory || []),
+          {
+            status: nextStatus,
+            timestamp: nowIso,
+            note: note || `Status changed to ${nextStatus}`,
+            by: actor,
+          },
+        ],
+      });
+    }
+    return transitionAppointmentStatus(item, nextStatus, actor, note);
+  });
   savePersistedAppointments(updated);
   return updated;
+};
+
+/**
+ * Creates a new doctor appointment in the shared appointment store.
+ * Structured as a standalone service operation for future POST /appointments integration.
+ */
+export const persistCreateDoctorAppointment = (
+  appointments = [],
+  payload = {},
+  activeDoctor = null
+) => {
+  const doctorId = payload.doctorId || activeDoctor?.id || '';
+  const doctorName = payload.doctorName || activeDoctor?.name || 'Attending Physician';
+
+  const slotConflict = hasDoctorSlotConflict({
+    doctorId,
+    doctorName,
+    appointmentDate: payload.appointmentDate,
+    startTime: payload.startTime,
+    endTime: payload.endTime,
+    appointments,
+  });
+
+  if (slotConflict) {
+    throw new Error(
+      `Time slot ${payload.startTime} is already booked for ${slotConflict.patientName} (${slotConflict.appointmentNumber || slotConflict.id}).`
+    );
+  }
+
+  const duplicateForPatient = appointments.find(
+    (appt) =>
+      !INACTIVE_SLOT_STATUSES.has(appt.status) &&
+      appt.patientId === payload.patientId &&
+      (appt.appointmentDate || appt.date) === payload.appointmentDate &&
+      (appt.startTime || appt.time) === payload.startTime
+  );
+
+  if (duplicateForPatient) {
+    throw new Error(
+      `Duplicate booking detected: ${payload.patientName} already has an active appointment at ${payload.startTime} on ${payload.appointmentDate}.`
+    );
+  }
+
+  const created = createAppointmentRecord(
+    {
+      ...payload,
+      doctorId,
+      doctorName,
+    },
+    appointments,
+    doctorName
+  );
+
+  const updated = [created, ...appointments];
+  savePersistedAppointments(updated);
+  return { appointments: updated, created };
+};
+
+/**
+ * Reschedules an existing appointment after verifying lifecycle state and slot availability.
+ * Structured for future PATCH /appointments/:id/reschedule integration.
+ */
+export const persistRescheduleDoctorAppointment = (
+  appointments = [],
+  appointmentId,
+  schedulePayload = {},
+  activeDoctor = null
+) => {
+  const target = appointments.find((a) => a.id === appointmentId);
+  if (!target) {
+    throw new Error('Appointment record could not be found.');
+  }
+  if (['Completed', 'Cancelled', 'No Show'].includes(target.status)) {
+    throw new Error(`Cannot reschedule a "${target.status}" appointment.`);
+  }
+
+  const conflict = hasDoctorSlotConflict({
+    doctorId: target.doctorId || activeDoctor?.id,
+    doctorName: target.doctorName || activeDoctor?.name,
+    appointmentDate: schedulePayload.appointmentDate,
+    startTime: schedulePayload.startTime,
+    endTime: schedulePayload.endTime,
+    appointments,
+    excludeAppointmentId: appointmentId,
+  });
+
+  if (conflict) {
+    throw new Error(
+      `Selected slot overlaps with ${conflict.patientName} (${conflict.appointmentNumber || conflict.id}).`
+    );
+  }
+
+  const updatedRecord = rescheduleAppointmentRecord(
+    target,
+    schedulePayload,
+    activeDoctor?.name || 'Attending Physician'
+  );
+
+  const updated = appointments.map((a) => (a.id === appointmentId ? updatedRecord : a));
+  savePersistedAppointments(updated);
+  return { appointments: updated, updatedRecord };
+};
+
+export const persistUpdateDoctorAppointment = (
+  appointments = [],
+  appointmentId,
+  updates = {},
+  actorName = ''
+) => {
+  const target = appointments.find((a) => a.id === appointmentId);
+  if (!target) {
+    throw new Error('Appointment record could not be found.');
+  }
+  const updatedRecord = updateAppointmentRecord(
+    target,
+    updates,
+    actorName || 'Attending Physician'
+  );
+  const updated = appointments.map((a) => (a.id === appointmentId ? updatedRecord : a));
+  savePersistedAppointments(updated);
+  return { appointments: updated, updatedRecord };
 };
 
 export const persistLabReview = (labs, labId, actorName) => {

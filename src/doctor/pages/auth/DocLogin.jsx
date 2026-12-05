@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import doctorsTeamBg from '../../assets/doctors-team-bg.jpg';
-import { authenticateDoctor } from '../../doctor/services/doctorAuthService';
+import doctorsTeamBg from '../../../assets/doctors-team-bg.jpg';
+import { authenticateDoctor } from '../../services/doctorAuthService';
 
 const docLoginHighlights = [
   {

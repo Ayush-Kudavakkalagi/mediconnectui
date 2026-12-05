@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DoctorContext } from './doctorContextInstance';
 import { clearDoctorSession } from '../../shared/utils/auth';
 import { useToast } from '../../shared/hooks/useToast';
@@ -9,21 +9,50 @@ import {
   loadDoctorWorkspaceBundle,
   persistAcknowledgeHandoff,
   persistBriefReviewed,
+  persistCreateDoctorAppointment,
   persistDoctorAppointmentTransition,
   persistDoctorAvailabilityStatus,
   persistFollowUpContacted,
   persistLabReview,
+  persistRescheduleDoctorAppointment,
   persistSignClinicalNote,
+  persistUpdateDoctorAppointment,
 } from '../services/doctorDataService';
 
 export const DoctorProvider = ({ children }) => {
   const { toasts, showToast, removeToast } = useToast();
   const [bundle, setBundle] = useState(() => loadDoctorWorkspaceBundle());
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [notificationsRead, setNotificationsRead] = useState(false);
 
   const refreshWorkspace = useCallback(() => {
-    setBundle(loadDoctorWorkspaceBundle());
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      setBundle(loadDoctorWorkspaceBundle());
+    } catch (err) {
+      const msg = err?.message || 'Unable to load doctor clinical workspace.';
+      setLoadError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    const handleStorageSync = (e) => {
+      if (
+        e.key === 'mediconnect_hospital_appointments_v2' ||
+        e.key === 'mediconnect_hospital_patients_v2' ||
+        e.key === 'mediconnect_hospital_doctors_v2'
+      ) {
+        setBundle(loadDoctorWorkspaceBundle());
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
   }, []);
 
   const {
@@ -172,17 +201,97 @@ export const DoctorProvider = ({ children }) => {
 
   const updateAppointmentStatus = useCallback(
     (appointmentId, nextStatus, note = '') => {
-      const updated = persistDoctorAppointmentTransition(
-        bundle.appointments,
-        appointmentId,
-        nextStatus,
-        note,
-        activeDoctor?.name
-      );
-      setBundle((prev) => ({ ...prev, appointments: updated }));
-      showToast(`Appointment updated to "${nextStatus}".`);
+      try {
+        const updated = persistDoctorAppointmentTransition(
+          bundle.appointments,
+          appointmentId,
+          nextStatus,
+          note,
+          activeDoctor?.name
+        );
+        setBundle((prev) => ({ ...prev, appointments: updated }));
+        showToast(`Appointment updated to "${nextStatus}".`);
+        return { ok: true };
+      } catch (err) {
+        const msg = err?.message || 'Unable to update appointment status.';
+        showToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
     },
     [bundle.appointments, activeDoctor, showToast]
+  );
+
+  const createDoctorAppointment = useCallback(
+    (payload) => {
+      try {
+        const { appointments: updated, created } = persistCreateDoctorAppointment(
+          bundle.appointments,
+          payload,
+          activeDoctor
+        );
+        setBundle((prev) => ({ ...prev, appointments: updated }));
+        showToast(
+          `Appointment ${created.appointmentNumber} created for ${created.patientName}.`
+        );
+        return { ok: true, appointment: created };
+      } catch (err) {
+        const msg = err?.message || 'Failed to create appointment.';
+        showToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+    },
+    [bundle.appointments, activeDoctor, showToast]
+  );
+
+  const rescheduleDoctorAppointment = useCallback(
+    (appointmentId, schedulePayload) => {
+      try {
+        const { appointments: updated, updatedRecord } =
+          persistRescheduleDoctorAppointment(
+            bundle.appointments,
+            appointmentId,
+            schedulePayload,
+            activeDoctor
+          );
+        setBundle((prev) => ({ ...prev, appointments: updated }));
+        showToast(
+          `Appointment ${updatedRecord.appointmentNumber || updatedRecord.id} rescheduled.`
+        );
+        return { ok: true, appointment: updatedRecord };
+      } catch (err) {
+        const msg = err?.message || 'Unable to reschedule appointment.';
+        showToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+    },
+    [bundle.appointments, activeDoctor, showToast]
+  );
+
+  const updateDoctorAppointment = useCallback(
+    (appointmentId, updates) => {
+      try {
+        const { appointments: updated, updatedRecord } = persistUpdateDoctorAppointment(
+          bundle.appointments,
+          appointmentId,
+          updates,
+          activeDoctor?.name
+        );
+        setBundle((prev) => ({ ...prev, appointments: updated }));
+        showToast('Appointment details updated.');
+        return { ok: true, appointment: updatedRecord };
+      } catch (err) {
+        const msg = err?.message || 'Unable to update appointment.';
+        showToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+    },
+    [bundle.appointments, activeDoctor, showToast]
+  );
+
+  const cancelDoctorAppointment = useCallback(
+    (appointmentId, reason = 'Cancelled by attending physician') =>
+      updateAppointmentStatus(appointmentId, 'Cancelled', reason),
+    [updateAppointmentStatus]
   );
 
   const reviewLabResult = useCallback(
@@ -281,6 +390,12 @@ export const DoctorProvider = ({ children }) => {
         notifications,
         markAllNotificationsRead,
         updateAppointmentStatus,
+        createDoctorAppointment,
+        rescheduleDoctorAppointment,
+        updateDoctorAppointment,
+        cancelDoctorAppointment,
+        isLoading,
+        loadError,
         reviewLabResult,
         signClinicalNote,
         acknowledgeHandoff,

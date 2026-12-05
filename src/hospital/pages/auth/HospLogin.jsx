@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import hospitalHeroImg from '../../assets/hospital-hero.jpg';
-import { authenticateHospital } from '../../shared/services/hospitalAuthService';
+import hospitalHeroImg from '../../../assets/hospital-hero.jpg';
+import { authenticateHospital } from '../../../shared/services/hospitalAuthService';
 
 const loginHighlights = [
   {

@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './formelements.css';
 
@@ -87,7 +87,7 @@ export const FormSelect = ({
   const displayLabel =
     selectedOption?.label || placeholder || normalizedOptions[0]?.label || 'Select';
 
-  const updateMenuPosition = () => {
+  const updateMenuPosition = useCallback(() => {
     const btn = triggerRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
@@ -102,7 +102,7 @@ export const FormSelect = ({
       top: openUpward ? Math.max(8, rect.top - estimatedHeight - 6) : rect.bottom + 6,
       maxHeight: Math.min(340, openUpward ? rect.top - 14 : spaceBelow - 14),
     });
-  };
+  }, [normalizedOptions.length]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -138,7 +138,7 @@ export const FormSelect = ({
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
-  });
+  }, [isOpen, updateMenuPosition]);
 
   const handleSelectOption = (nextVal) => {
     setIsOpen(false);

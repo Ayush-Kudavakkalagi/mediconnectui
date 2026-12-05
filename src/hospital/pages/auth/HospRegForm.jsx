@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import hospitalCard1 from '../../assets/hospital-card-1.jpg';
+import hospitalCard1 from '../../../assets/hospital-card-1.jpg';
 
 const cities = [
   'Delhi',

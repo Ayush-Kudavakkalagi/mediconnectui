@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import hospitalHeroImg from '../../assets/hospital-hero.jpg';
-import hospitalCard1 from '../../assets/hospital-card-1.jpg';
-import hospitalCard2 from '../../assets/hospital-card-2.jpg';
-import hospitalCard3 from '../../assets/hospital-card-3.jpg';
+import hospitalHeroImg from '../../../assets/hospital-hero.jpg';
+import hospitalCard1 from '../../../assets/hospital-card-1.jpg';
+import hospitalCard2 from '../../../assets/hospital-card-2.jpg';
+import hospitalCard3 from '../../../assets/hospital-card-3.jpg';
 
 const hospitalsData = [
   {
