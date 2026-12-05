@@ -17,7 +17,6 @@ import {
 import {
   initialActivities,
   initialReports,
-  initialSupportTickets,
 } from '../../shared/services/mockHospitalData';
 import {
   generateNextVacancyId,
@@ -80,6 +79,14 @@ import {
   loadPersistedIntegrations,
   savePersistedIntegrations,
 } from '../../shared/services/hospitalIntegrationService';
+import {
+  createSupportTicketRecord,
+  loadPersistedTickets,
+  loadSupportContactConfig,
+  savePersistedTickets,
+  saveSupportContactConfig,
+  saveSupportFeedbackRecord,
+} from '../../shared/services/hospitalSupportTicketService';
 import { useToast } from '../../shared/hooks/useToast';
 
 export const HospitalProvider = ({ children }) => {
@@ -104,7 +111,10 @@ export const HospitalProvider = ({ children }) => {
   const [transactions] = useState([]); // Connected to real billing ledger once backend API is integrated
   const [reports, setReports] = useState(initialReports);
   const [activities, setActivities] = useState(initialActivities);
-  const [tickets, setTickets] = useState(initialSupportTickets);
+  const [tickets, setTickets] = useState(() => loadPersistedTickets());
+  const [supportContactConfig, setSupportContactConfig] = useState(() =>
+    loadSupportContactConfig()
+  );
 
   const [bedStats, setBedStats] = useState({
     totalBeds: 220,
@@ -247,6 +257,10 @@ export const HospitalProvider = ({ children }) => {
   useEffect(() => {
     savePersistedIntegrations(integrations);
   }, [integrations]);
+
+  useEffect(() => {
+    savePersistedTickets(tickets);
+  }, [tickets]);
 
   useEffect(() => {
     applyAppearancePreferences(settings.appearance);
@@ -1497,15 +1511,86 @@ export const HospitalProvider = ({ children }) => {
     showToast('Integration disconnected.', 'info');
   };
 
-  const addSupportTicket = (ticketInput) => {
-    const newTicket = {
-      id: `SUP-${Math.floor(900 + Math.random() * 100)}`,
-      date: new Date().toISOString().slice(0, 10),
-      status: 'Open',
-      ...ticketInput,
-    };
+  const addSupportTicket = async (ticketInput) => {
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    const newTicket = createSupportTicketRecord(ticketInput, tickets, hospitalProfile);
     setTickets((prev) => [newTicket, ...prev]);
-    showToast('Support request submitted!');
+    logActivity('support_agent', 'blue', 'Support ticket logged', `${newTicket.ticketId} · ${newTicket.subject}`);
+    showToast(`Ticket ${newTicket.ticketId} submitted to local support queue.`);
+    return newTicket;
+  };
+
+  const replyToSupportTicket = async (ticketId, body, attachments = []) => {
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    const nowIso = new Date().toISOString();
+    const todayIso = nowIso.slice(0, 10);
+    const senderName = hospitalProfile.adminName || 'Hospital Administrator';
+    const senderEmail = hospitalProfile.adminEmail || hospitalProfile.email || '';
+
+    const message = {
+      id: `MSG-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      senderName,
+      senderEmail,
+      senderRole: 'Administrator',
+      timestamp: nowIso,
+      body: body.trim(),
+      attachments,
+    };
+
+    setTickets((prev) =>
+      prev.map((t) => {
+        if (t.ticketId !== ticketId && t.id !== ticketId) return t;
+        return {
+          ...t,
+          lastUpdated: todayIso,
+          conversations: [...(t.conversations || []), message],
+        };
+      })
+    );
+    showToast(`Reply logged on ${ticketId}.`);
+    return message;
+  };
+
+  const addTicketAttachment = (ticketId, attachment) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    setTickets((prev) =>
+      prev.map((t) => {
+        if (t.ticketId !== ticketId && t.id !== ticketId) return t;
+        return {
+          ...t,
+          lastUpdated: todayIso,
+          attachments: [...(t.attachments || []), attachment],
+        };
+      })
+    );
+    showToast(`Attachment "${attachment.name}" added to ${ticketId}.`);
+  };
+
+  const closeSupportTicket = (ticketId) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.ticketId === ticketId || t.id === ticketId
+          ? { ...t, status: 'Closed', lastUpdated: todayIso }
+          : t
+      )
+    );
+    logActivity('task_alt', 'green', 'Support ticket closed', ticketId);
+    showToast(`Ticket ${ticketId} marked Closed.`, 'info');
+  };
+
+  const updateSupportContactConfig = (nextConfig) => {
+    const saved = saveSupportContactConfig(nextConfig);
+    setSupportContactConfig(saved);
+    showToast('Support contact configuration updated.');
+    return saved;
+  };
+
+  const submitSupportFeedback = (feedbackInput) => {
+    const entry = saveSupportFeedbackRecord(feedbackInput);
+    logActivity('rate_review', 'purple', 'Portal feedback submitted', `Rating ${entry.rating}/5`);
+    showToast('Thank you! Feedback recorded cleanly.');
+    return entry;
   };
 
   const updateWardsBeds = (updatedWards) => {
@@ -1615,6 +1700,12 @@ export const HospitalProvider = ({ children }) => {
         disconnectIntegration,
         tickets,
         addSupportTicket,
+        replyToSupportTicket,
+        addTicketAttachment,
+        closeSupportTicket,
+        supportContactConfig,
+        updateSupportContactConfig,
+        submitSupportFeedback,
         notifications,
         markAllNotificationsRead,
         messages,
