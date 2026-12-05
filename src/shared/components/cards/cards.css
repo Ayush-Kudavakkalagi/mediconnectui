@@ -1,0 +1,213 @@
+/* ==================== SHARED GLASS CARDS (STAT, INFO, ACTIVITY) ==================== */
+.hp-stat-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--hp-glass-bg, rgba(255, 255, 255, 0.38));
+  backdrop-filter: blur(var(--hp-glass-blur, 22px)) saturate(155%);
+  -webkit-backdrop-filter: blur(var(--hp-glass-blur, 22px)) saturate(155%);
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.65));
+  border-radius: 20px;
+  box-shadow: var(--hp-glass-shadow);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+}
+
+.hp-stat-card:hover {
+  transform: translateY(-3px);
+  background: var(--hp-glass-bg-strong, rgba(255, 255, 255, 0.55));
+  box-shadow: var(--hp-glass-hover-shadow);
+}
+
+.hp-stat-icon {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+.hp-stat-icon .material-symbols-outlined {
+  font-size: 28px;
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.hp-stat-card.tone-blue .hp-stat-icon {
+  background: linear-gradient(135deg, #e1effe, #cbe2fd);
+  color: #1474e6;
+}
+
+.hp-stat-card.tone-purple .hp-stat-icon {
+  background: linear-gradient(135deg, #f0e8ff, #e2d4fd);
+  color: #7c3aed;
+}
+
+.hp-stat-card.tone-green .hp-stat-icon {
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  color: #10b981;
+}
+
+.hp-stat-card.tone-amber .hp-stat-icon {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #f59e0b;
+}
+
+.hp-stat-body {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+
+.hp-stat-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4d678d;
+  margin-bottom: 0.15rem;
+}
+
+.hp-stat-value {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.72rem;
+  font-weight: 800;
+  color: #09224a;
+  line-height: 1.15;
+  margin-bottom: 0.25rem;
+}
+
+.hp-stat-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0e9f6e;
+}
+
+.hp-stat-trend .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.hp-stat-wave {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 118px;
+  height: 52px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.45;
+}
+
+/* Info Card */
+.hp-info-card {
+  padding: 1.35rem 1.45rem;
+}
+
+.hp-info-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.hp-info-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #09224a;
+  margin: 0;
+}
+
+.hp-info-card-title .material-symbols-outlined {
+  font-size: 21px;
+  color: #1474e6;
+}
+
+/* Activity Item */
+.hp-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.78rem 0.55rem;
+  border-bottom: 1px solid rgba(209, 226, 246, 0.65);
+  border-radius: 12px;
+  transition: background-color 0.16s ease;
+}
+
+.hp-activity-row:hover {
+  background: var(--hp-glass-bg-subtle, rgba(255, 255, 255, 0.34));
+}
+
+.hp-activity-row:last-child {
+  border-bottom: none;
+}
+
+.hp-activity-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.hp-activity-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hp-activity-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.hp-activity-icon.tone-blue {
+  background: rgba(20, 116, 230, 0.12);
+  color: #1474e6;
+}
+
+.hp-activity-icon.tone-teal {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.hp-activity-icon.tone-purple {
+  background: rgba(124, 58, 237, 0.12);
+  color: #7c3aed;
+}
+
+.hp-activity-icon.tone-amber {
+  background: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+}
+
+.hp-activity-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0b2b5c;
+  margin-bottom: 0.1rem;
+}
+
+.hp-activity-sub {
+  font-size: 0.8rem;
+  color: #5b78a0;
+}
+
+.hp-activity-time {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: #6b85aa;
+  white-space: nowrap;
+}

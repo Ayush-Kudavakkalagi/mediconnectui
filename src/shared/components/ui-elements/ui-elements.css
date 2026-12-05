@@ -1,0 +1,193 @@
+/* ==================== SHARED GLASS UI ELEMENTS ==================== */
+.hp-glass-card {
+  background: var(--hp-glass-bg, rgba(255, 255, 255, 0.38));
+  backdrop-filter: blur(var(--hp-glass-blur, 22px)) saturate(155%);
+  -webkit-backdrop-filter: blur(var(--hp-glass-blur, 22px)) saturate(155%);
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.65));
+  border-radius: var(--hp-radius, 20px);
+  box-shadow: var(
+    --hp-glass-shadow,
+    0 8px 32px rgba(30, 90, 160, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65)
+  );
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.hp-glass-card.is-interactive:hover {
+  transform: translateY(-2px);
+  background: var(--hp-glass-bg-strong, rgba(255, 255, 255, 0.55));
+  box-shadow: var(
+    --hp-glass-hover-shadow,
+    0 12px 36px rgba(30, 90, 160, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82)
+  );
+  border-color: rgba(255, 255, 255, 0.88);
+}
+
+.hp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  white-space: nowrap;
+}
+
+.hp-btn .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.hp-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.hp-btn-primary {
+  background: linear-gradient(135deg, #1b82f6 0%, #0f62d4 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(20, 116, 230, 0.26);
+}
+
+.hp-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(20, 116, 230, 0.34);
+  color: #ffffff;
+}
+
+.hp-btn-glass {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: var(--hp-glass-border, rgba(255, 255, 255, 0.68));
+  color: #0b2b5c;
+  box-shadow:
+    0 4px 14px rgba(30, 90, 160, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.hp-btn-glass:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(20, 116, 230, 0.45);
+  color: #1474e6;
+}
+
+.hp-btn-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #dc2626;
+}
+
+.hp-btn-danger:hover:not(:disabled) {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.hp-btn-sm {
+  padding: 0.42rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.hp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hp-badge .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.hp-badge-blue {
+  background: rgba(20, 116, 230, 0.12);
+  color: #0f5ec2;
+}
+
+.hp-badge-green {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.hp-badge-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.hp-badge-purple {
+  background: rgba(124, 58, 237, 0.13);
+  color: #6d28d9;
+}
+
+.hp-badge-red {
+  background: rgba(239, 68, 68, 0.13);
+  color: #b91c1c;
+}
+
+.hp-badge-gray {
+  background: rgba(100, 116, 139, 0.13);
+  color: #475569;
+}
+
+.hp-loader-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2.5rem;
+  color: #365278;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.hp-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(20, 116, 230, 0.18);
+  border-top-color: #1474e6;
+  animation: hpSpin 0.8s linear infinite;
+}
+
+@keyframes hpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hp-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.hp-tooltip-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(9, 34, 74, 0.92);
+  color: #ffffff;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 50;
+}
+
+.hp-tooltip-wrap:hover .hp-tooltip-bubble {
+  opacity: 1;
+}

@@ -1,0 +1,112 @@
+/* ==================== SHARED FEEDBACK (TOAST, ALERT, EMPTY STATE) ==================== */
+.hp-toast-stack {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  z-index: 1600;
+  max-width: 340px;
+}
+
+.hp-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.78rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 14px 34px rgba(9, 34, 74, 0.16);
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #0b2b5c;
+}
+
+.hp-toast.is-success .hp-toast-icon {
+  color: #10b981;
+}
+
+.hp-toast.is-error .hp-toast-icon {
+  color: #ef4444;
+}
+
+.hp-toast.is-info .hp-toast-icon {
+  color: #1474e6;
+}
+
+.hp-toast-body {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hp-toast-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0.15rem;
+}
+
+.hp-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.78rem 1rem;
+  border-radius: 14px;
+  font-size: 0.87rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.hp-alert.is-success {
+  background: rgba(209, 250, 229, 0.78);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #065f46;
+}
+
+.hp-alert.is-error {
+  background: rgba(254, 226, 226, 0.82);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #991b1b;
+}
+
+.hp-alert.is-info {
+  background: rgba(219, 234, 254, 0.78);
+  border: 1px solid rgba(20, 116, 230, 0.25);
+  color: #1e40af;
+}
+
+.hp-empty-state {
+  text-align: center;
+  padding: 2.5rem 1.25rem;
+  border-radius: 16px;
+  border: 1px dashed rgba(20, 116, 230, 0.35);
+  background: rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(12px);
+}
+
+.hp-empty-state .material-symbols-outlined {
+  font-size: 40px;
+  color: #1474e6;
+  margin-bottom: 0.55rem;
+}
+
+.hp-empty-state h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0b2b5c;
+  margin-bottom: 0.3rem;
+}
+
+.hp-empty-state p {
+  font-size: 0.87rem;
+  color: #5b78a0;
+  margin: 0;
+}

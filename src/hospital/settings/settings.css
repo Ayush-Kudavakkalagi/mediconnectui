@@ -1,0 +1,75 @@
+.hp-settings-card {
+  padding: 1.5rem 1.65rem;
+}
+
+.hp-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.hp-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 14px;
+  background: var(--hp-glass-bg-subtle, rgba(255, 255, 255, 0.28));
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.62));
+}
+
+.hp-toggle-row strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #09224a;
+}
+
+.hp-toggle-row small {
+  font-size: 0.8rem;
+  color: #5b78a0;
+}
+
+.hp-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.hp-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.hp-switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.hp-switch-slider::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s ease;
+}
+
+.hp-switch input:checked + .hp-switch-slider {
+  background: #1474e6;
+}
+
+.hp-switch input:checked + .hp-switch-slider::before {
+  transform: translateX(20px);
+}

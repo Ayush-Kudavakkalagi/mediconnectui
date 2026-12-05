@@ -1,0 +1,120 @@
+/* ==================== SHARED NAVIGATION (BREADCRUMBS, TABS, PAGINATION) ==================== */
+.hp-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #5b78a0;
+  margin-bottom: 0.5rem;
+}
+
+.hp-breadcrumbs a {
+  color: #1474e6;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hp-breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.hp-breadcrumbs .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.hp-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.35rem;
+  background: var(--hp-glass-bg, rgba(255, 255, 255, 0.38));
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.65));
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.hp-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #415a7d;
+  font-size: 0.87rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hp-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.52);
+  color: #1474e6;
+}
+
+.hp-tab-btn .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.hp-tab-btn.is-active {
+  background: linear-gradient(
+    135deg,
+    rgba(20, 116, 230, 0.22) 0%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.78);
+  color: #0a4eb8;
+  font-weight: 700;
+  box-shadow:
+    0 6px 18px rgba(20, 116, 230, 0.15),
+    inset 0 1px 1px rgba(255, 255, 255, 0.88);
+}
+
+.hp-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  font-size: 0.84rem;
+  color: #5b78a0;
+}
+
+.hp-page-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hp-page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.7));
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(10px);
+  color: #0b2b5c;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.hp-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hp-page-btn.is-active {
+  background: #1474e6;
+  border-color: #1474e6;
+  color: #ffffff;
+}

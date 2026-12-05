@@ -1,0 +1,11 @@
+.hp-report-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 991.98px) {
+  .hp-report-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}

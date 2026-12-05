@@ -1,0 +1,116 @@
+.hp-vac-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.05rem;
+}
+
+.hp-vac-card {
+  padding: 1.35rem 1.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.hp-vac-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hp-vac-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #09224a;
+  margin-bottom: 0.2rem;
+}
+
+.hp-vac-sub {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1474e6;
+}
+
+.hp-vac-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.hp-vac-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.55rem 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: var(--hp-glass-bg-subtle, rgba(255, 255, 255, 0.28));
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.62));
+  font-size: 0.82rem;
+  color: #365278;
+}
+
+.hp-vac-meta-grid div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hp-vac-meta-grid .material-symbols-outlined {
+  font-size: 17px;
+  color: #1474e6;
+}
+
+.hp-vac-desc {
+  font-size: 0.86rem;
+  color: #4f6b91;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.hp-vac-actions {
+  margin-top: auto;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(203, 222, 245, 0.7);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.hp-applicant-card {
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--hp-glass-bg-subtle, rgba(255, 255, 255, 0.34));
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hp-glass-border, rgba(255, 255, 255, 0.68));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.hp-applicant-info h4 {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #09224a;
+  margin-bottom: 0.2rem;
+}
+
+.hp-applicant-info p {
+  font-size: 0.81rem;
+  color: #536e94;
+  margin: 0;
+}
+
+@media (max-width: 991.98px) {
+  .hp-vac-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .hp-vac-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}
