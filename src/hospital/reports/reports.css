@@ -3,6 +3,19 @@
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hp-reports-page *,
+.hp-reports-page *::before,
+.hp-reports-page *::after {
+  box-sizing: border-box;
+}
+
+.hp-reports-page button {
+  font-family: inherit;
 }
 
 .hp-rep-title-row {
@@ -191,13 +204,17 @@
 
 .hp-rep-kpi-card {
   width: 100%;
+  min-width: 0;
   text-align: left;
   border: 1px solid rgba(255, 255, 255, 0.74);
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 0.65rem;
   padding: 1.15rem 1.25rem;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .hp-rep-kpi-top {
@@ -262,6 +279,18 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.hp-rep-kpi-grid > *,
+.hp-rep-mini-grid > *,
+.hp-rep-charts-2col > *,
+.hp-rep-charts-3col > *,
+.hp-rep-dept-cards > *,
+.hp-rep-library-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hp-rep-section-banner {
@@ -398,6 +427,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .hp-rep-chart-head h3 {
@@ -839,6 +871,74 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hp-rep-desktop-table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hp-rep-table {
+  min-width: 540px;
+}
+
+.hp-rep-vbar-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 170px;
+  padding-top: 0.6rem;
+}
+
+.hp-rep-vbar-col {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.hp-rep-vbar-col.is-clickable {
+  cursor: pointer;
+}
+
+.hp-rep-vbar-val {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #09224a;
+}
+
+.hp-rep-vbar-track {
+  width: 100%;
+  max-width: 40px;
+  height: 112px;
+  border-radius: 10px;
+  background: rgba(203, 222, 245, 0.48);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.hp-rep-vbar-fill {
+  width: 100%;
+  border-radius: 10px;
+  transition: height 0.35s ease;
+}
+
+.hp-rep-vbar-lbl {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #536e94;
+  text-align: center;
 }
 
 .hp-rep-table-toolbar {

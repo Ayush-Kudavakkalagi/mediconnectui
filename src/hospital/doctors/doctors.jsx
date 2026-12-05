@@ -21,6 +21,7 @@ import DoctorGrid from './components/DoctorGrid';
 import DoctorList from './components/DoctorList';
 import DoctorRegistrationModal from './components/DoctorRegistrationModal';
 import DoctorProfile from './components/DoctorProfile';
+import '../../shared/components/cards/cards.css';
 import './doctors.css';
 
 const INITIAL_FILTERS = {

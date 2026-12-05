@@ -31,6 +31,7 @@ import ReportLibrary from './components/ReportLibrary';
 import GenerateReportModal from './components/GenerateReportModal';
 import ReportDetails from './components/ReportDetails';
 import ReportEmptyState from './components/ReportEmptyState';
+import '../../shared/components/cards/cards.css';
 import './reports.css';
 
 const createDefaultFilters = () => ({

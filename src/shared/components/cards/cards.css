@@ -58,6 +58,11 @@
   color: #f59e0b;
 }
 
+.hp-stat-card.tone-teal .hp-stat-icon {
+  background: linear-gradient(135deg, #ccfbf1, #99f6e4);
+  color: #0f766e;
+}
+
 .hp-stat-body {
   position: relative;
   z-index: 2;

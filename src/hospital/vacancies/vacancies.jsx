@@ -20,6 +20,7 @@ import CreateVacancyModal from './components/CreateVacancyModal';
 import VacancyDetails from './components/VacancyDetails';
 import ApplicantManagement from './components/ApplicantManagement';
 import VacancyConfirmationModal from './components/VacancyConfirmationModal';
+import '../../shared/components/cards/cards.css';
 import './vacancies.css';
 
 const INITIAL_VACANCY_FILTERS = {
