@@ -16,10 +16,31 @@ import {
 } from '../../shared/services/hospitalProfileService';
 import {
   initialActivities,
-  initialApplicantsByVacancy,
   initialReports,
   initialSupportTickets,
 } from '../../shared/services/mockHospitalData';
+import {
+  generateNextVacancyId,
+  isVacancyOpenForApplications,
+  loadPersistedVacancies,
+  normalizeVacancyRecord,
+  savePersistedVacancies,
+} from '../../shared/services/hospitalVacancyService';
+import {
+  generateNextApplicationId,
+  hasDuplicateApplication,
+  loadPersistedApplications,
+  normalizeApplicationRecord,
+  savePersistedApplications,
+  transitionApplicationStatus,
+} from '../../shared/services/hospitalApplicationService';
+import {
+  cancelInterviewRecord,
+  createInterviewRecord,
+  loadPersistedInterviews,
+  rescheduleInterviewRecord,
+  savePersistedInterviews,
+} from '../../shared/services/hospitalInterviewService';
 import {
   generateNextDoctorIds,
   loadPersistedDoctors,
@@ -56,9 +77,14 @@ export const HospitalProvider = ({ children }) => {
   );
   const [patients, setPatients] = useState(() => loadPersistedPatients());
   const [doctors, setDoctors] = useState(() => loadPersistedDoctors());
-  const [vacancies, setVacancies] = useState([]);
+  const [vacancies, setVacancies] = useState(() =>
+    loadPersistedVacancies(loadPersistedHospitalProfile())
+  );
+  const [applications, setApplications] = useState(() => loadPersistedApplications());
+  const [interviews, setInterviews] = useState(() => loadPersistedInterviews());
   const [vacanciesLoading, setVacanciesLoading] = useState(false);
   const [vacanciesError, setVacanciesError] = useState('');
+  const [transactions] = useState([]); // Connected to real billing ledger once backend API is integrated
   const [reports, setReports] = useState(initialReports);
   const [activities, setActivities] = useState(initialActivities);
   const [tickets, setTickets] = useState(initialSupportTickets);
@@ -112,89 +138,39 @@ export const HospitalProvider = ({ children }) => {
 
   const loadVacancies = useCallback(async () => {
     const email = hospitalProfile.email;
-    if (!email) return;
+    if (!email || isHospitalDemoMode() || hospitalProfile.isDemoSession) return;
     setVacanciesLoading(true);
     setVacanciesError('');
     try {
       const apiRows = await fetchHospitalVacancies(email);
-      const enriched = (Array.isArray(apiRows) ? apiRows : []).map((row) => ({
-        ...row,
-        id: row._id,
-        specialization: row.specialization || row.position,
-        qualifications: row.qualifications || 'MBBS / MD Verified',
-        experience: row.experience || '2+ Years',
-        openings: row.openings || 1,
-        location: row.location || row.address || hospitalProfile.city,
-        deadline: row.deadline || row.endDate,
-        description:
-          row.description ||
-          `Immediate opening for ${row.position} at ${row.name}.`,
-        published: row.published !== undefined ? row.published : true,
-        applicants: row.accepted
-          ? [
-              {
-                id: `ACC-${row._id}`,
-                name: row.acceptedByName || 'Accepted Doctor',
-                email: row.acceptedByEmail || '',
-                phone: row.acceptedByNumber || '',
-                specialization: row.position,
-                experience: 'Verified Physician',
-                qualification: 'Registered on MediConnect',
-                status: 'Accepted',
-              },
-            ]
-          : initialApplicantsByVacancy,
-      }));
-      setVacancies(enriched);
-    } catch (err) {
-      if (isHospitalDemoMode() || hospitalProfile.isDemoSession) {
-        setVacancies([
-          {
-            id: 'demo-vac-1',
-            position: 'Cardiologist',
-            specialization: 'Interventional Cardiology',
-            qualifications: 'MBBS, MD, DM (Cardiology)',
-            experience: '4+ Years',
-            startDate: '2026-12-08',
-            endDate: '2026-12-10',
-            startTime: '09:00',
-            endTime: '17:00',
-            payment: 15000,
-            openings: 2,
-            location: hospitalProfile.address || hospitalProfile.city,
-            deadline: '2026-12-07',
-            description: 'Cardiac ICU & outpatient consultation coverage.',
-            published: true,
-            accepted: false,
-            applicants: initialApplicantsByVacancy,
-          },
-          {
-            id: 'demo-vac-2',
-            position: 'General Practitioner',
-            specialization: 'Emergency & OPD Care',
-            qualifications: 'MBBS, DNB Family Medicine',
-            experience: '2+ Years',
-            startDate: '2026-12-09',
-            endDate: '2026-12-11',
-            startTime: '14:00',
-            endTime: '22:00',
-            payment: 9500,
-            openings: 1,
-            location: hospitalProfile.address || hospitalProfile.city,
-            deadline: '2026-12-08',
-            description: 'Evening OPD triage and inpatient ward support.',
-            published: true,
-            accepted: false,
-            applicants: initialApplicantsByVacancy,
-          },
-        ]);
-      } else {
-        setVacanciesError(err.message || 'Unable to load vacancies from server');
+      if (Array.isArray(apiRows) && apiRows.length > 0) {
+        const mapped = apiRows.map((row) =>
+          normalizeVacancyRecord(
+            {
+              ...row,
+              id: row._id,
+              vacancyId: row.vacancyId || `MC-VAC-${String(row._id).slice(-4).toUpperCase()}`,
+              syncMode: 'backend',
+            },
+            hospitalProfile
+          )
+        );
+        setVacancies((prev) => {
+          const existingIds = new Set(prev.map((v) => v.id));
+          const merged = [
+            ...mapped.filter((m) => !existingIds.has(m.id)),
+            ...prev,
+          ];
+          return merged;
+        });
       }
+    } catch {
+      // Backend unavailable: keep persisted portal vacancies cleanly without faking backend sync
+      setVacanciesError('');
     } finally {
       setVacanciesLoading(false);
     }
-  }, [hospitalProfile.email, hospitalProfile.city, hospitalProfile.address, hospitalProfile.isDemoSession]);
+  }, [hospitalProfile]);
 
   useEffect(() => {
     loadVacancies();
@@ -225,6 +201,18 @@ export const HospitalProvider = ({ children }) => {
   useEffect(() => {
     savePersistedDoctors(doctors);
   }, [doctors]);
+
+  useEffect(() => {
+    savePersistedVacancies(vacancies);
+  }, [vacancies]);
+
+  useEffect(() => {
+    savePersistedApplications(applications);
+  }, [applications]);
+
+  useEffect(() => {
+    savePersistedInterviews(interviews);
+  }, [interviews]);
 
   const addAppointment = (appt) => {
     const conflict = hasDoctorSlotConflict({
@@ -922,97 +910,373 @@ export const HospitalProvider = ({ children }) => {
     showToast('Document deleted.', 'info');
   };
 
-  const createVacancy = async (formValues) => {
-    const backendPayload = {
-      name: hospitalProfile.name,
-      email: hospitalProfile.email,
-      address: formValues.location || hospitalProfile.address,
-      number: Number(hospitalProfile.number) || 9876543210,
-      position: formValues.position,
-      startDate: formValues.startDate,
-      endDate: formValues.endDate,
-      startTime: formValues.startTime,
-      endTime: formValues.endTime,
-      payment: Number(formValues.payment) || 0,
-    };
+  const createVacancy = async (formValues, publishNow = true) => {
+    const nextVacancyId = formValues.vacancyId || generateNextVacancyId(vacancies);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const desiredStatus = publishNow ? 'Published' : 'Draft';
 
-    try {
-      const saved = await createHospitalVacancy(backendPayload);
-      const enriched = {
-        ...saved,
+    const baseRecord = normalizeVacancyRecord(
+      {
         ...formValues,
-        id: saved._id,
-        published: true,
-        accepted: false,
-        applicants: initialApplicantsByVacancy,
+        id: nextVacancyId,
+        vacancyId: nextVacancyId,
+        status: desiredStatus,
+        published: publishNow,
+        publishedDate: publishNow ? todayIso : '',
+      },
+      hospitalProfile
+    );
+
+    if (publishNow && !isHospitalDemoMode() && !hospitalProfile.isDemoSession && hospitalProfile.email) {
+      const backendPayload = {
+        name: hospitalProfile.name,
+        email: hospitalProfile.email,
+        address: baseRecord.location || hospitalProfile.address,
+        number: Number(hospitalProfile.number) || 9876543210,
+        position: baseRecord.title,
+        startDate: baseRecord.startDate,
+        endDate: baseRecord.closingDate || baseRecord.startDate,
+        startTime: baseRecord.startTime,
+        endTime: baseRecord.endTime,
+        payment: Number(baseRecord.minSalary || baseRecord.payment) || 0,
       };
-      setVacancies((prev) => [enriched, ...prev]);
-      logActivity('work', 'blue', 'New vacancy published', formValues.position);
-      showToast('Vacancy posted successfully!');
-    } catch {
-      const localVacancy = {
-        ...backendPayload,
-        ...formValues,
-        _id: `local-${Date.now()}`,
-        id: `local-${Date.now()}`,
-        published: true,
-        accepted: false,
-        applicants: initialApplicantsByVacancy,
-      };
-      setVacancies((prev) => [localVacancy, ...prev]);
-      logActivity('work', 'blue', 'Vacancy saved locally', formValues.position);
-      showToast('Saved vacancy locally (backend offline).', 'info');
+      try {
+        const saved = await createHospitalVacancy(backendPayload);
+        const synced = normalizeVacancyRecord(
+          {
+            ...baseRecord,
+            ...saved,
+            id: saved._id || nextVacancyId,
+            vacancyId: nextVacancyId,
+            syncMode: 'backend',
+          },
+          hospitalProfile
+        );
+        setVacancies((prev) => [synced, ...prev]);
+        logActivity('work', 'blue', 'Vacancy published', `${synced.vacancyId} · ${synced.title}`);
+        showToast(`Vacancy ${synced.vacancyId} published & synced.`);
+        return synced;
+      } catch {
+        // Fall through cleanly to honest local persistence without faking backend sync
+      }
     }
+
+    setVacancies((prev) => [baseRecord, ...prev]);
+    logActivity(
+      'work',
+      publishNow ? 'blue' : 'amber',
+      publishNow ? 'Vacancy published locally' : 'Vacancy saved as draft',
+      `${baseRecord.vacancyId} · ${baseRecord.title}`
+    );
+    showToast(
+      publishNow
+        ? `Vacancy ${baseRecord.vacancyId} published to portal.`
+        : `Draft ${baseRecord.vacancyId} saved.`,
+      publishNow ? 'success' : 'info'
+    );
+    return baseRecord;
   };
 
   const editVacancy = (id, updates) => {
+    const nowIso = new Date().toISOString();
+    const todayIso = nowIso.slice(0, 10);
     setVacancies((prev) =>
-      prev.map((item) =>
-        item._id === id || item.id === id ? { ...item, ...updates } : item
-      )
+      prev.map((item) => {
+        if (item._id !== id && item.id !== id && item.vacancyId !== id) return item;
+        const nextStatus = updates.status || item.status;
+        const wasDraft = item.status === 'Draft';
+        const publishedDate =
+          nextStatus === 'Published' && !item.publishedDate
+            ? todayIso
+            : updates.publishedDate ?? item.publishedDate;
+
+        return normalizeVacancyRecord(
+          {
+            ...item,
+            ...updates,
+            // Preserve immutable vacancy identifiers and sync metadata
+            id: item.id,
+            _id: item._id,
+            vacancyId: item.vacancyId,
+            publishedDate: wasDraft && nextStatus === 'Published' ? todayIso : publishedDate,
+            updatedAt: nowIso,
+          },
+          hospitalProfile
+        );
+      })
     );
-    showToast('Vacancy updated.');
+    logActivity('edit_note', 'blue', 'Vacancy updated', updates.title || String(id));
+    showToast('Vacancy details saved.');
+  };
+
+  const duplicateVacancy = (sourceVacancy) => {
+    if (!sourceVacancy) return null;
+    const nextVacancyId = generateNextVacancyId(vacancies);
+    const nowIso = new Date().toISOString();
+    const cloned = normalizeVacancyRecord(
+      {
+        ...sourceVacancy,
+        _id: undefined,
+        id: nextVacancyId,
+        vacancyId: nextVacancyId,
+        title: `${sourceVacancy.title} (Copy)`,
+        position: `${sourceVacancy.title} (Copy)`,
+        status: 'Draft',
+        published: false,
+        archived: false,
+        publishedDate: '',
+        syncMode: 'local',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      hospitalProfile
+    );
+    setVacancies((prev) => [cloned, ...prev]);
+    logActivity('content_copy', 'blue', 'Vacancy duplicated as Draft', `${cloned.vacancyId} · ${cloned.title}`);
+    showToast(`Duplicated as Draft (${cloned.vacancyId}).`, 'info');
+    return cloned;
+  };
+
+  const setVacancyStatus = (id, nextStatus, remarks = '') => {
+    const nowIso = new Date().toISOString();
+    const todayIso = nowIso.slice(0, 10);
+    setVacancies((prev) =>
+      prev.map((item) => {
+        if (item._id !== id && item.id !== id && item.vacancyId !== id) return item;
+        return normalizeVacancyRecord(
+          {
+            ...item,
+            status: nextStatus,
+            published: nextStatus === 'Published',
+            archived: nextStatus === 'Archived',
+            publishedDate:
+              nextStatus === 'Published' && !item.publishedDate
+                ? todayIso
+                : item.publishedDate,
+            statusRemarks: remarks || item.statusRemarks || '',
+            updatedAt: nowIso,
+          },
+          hospitalProfile
+        );
+      })
+    );
+    logActivity('work', nextStatus === 'Published' ? 'green' : 'amber', `Vacancy marked ${nextStatus}`, String(id));
+    showToast(`Vacancy marked as ${nextStatus}.`, nextStatus === 'Published' ? 'success' : 'info');
+  };
+
+  const toggleVacancyPublish = (id) => {
+    const target = vacancies.find(
+      (item) => item._id === id || item.id === id || item.vacancyId === id
+    );
+    if (!target) return;
+    const nextStatus = target.status === 'Published' ? 'Draft' : 'Published';
+    setVacancyStatus(id, nextStatus);
   };
 
   const deleteVacancy = async (id) => {
-    if (!String(id).startsWith('local-')) {
+    const target = vacancies.find(
+      (item) => item._id === id || item.id === id || item.vacancyId === id
+    );
+    if (target?.syncMode === 'backend' && target?._id) {
       try {
-        await deleteHospitalVacancy(id);
+        await deleteHospitalVacancy(target._id);
       } catch (err) {
         console.error(err);
       }
     }
+    // Never delete associated application/interview history when deleting a vacancy
+    if (target) {
+      setApplications((prev) =>
+        prev.map((app) =>
+          app.vacancyId === target.vacancyId || app.vacancyId === target.id
+            ? { ...app, vacancyRemoved: true }
+            : app
+        )
+      );
+    }
     setVacancies((prev) =>
-      prev.filter((item) => item._id !== id && item.id !== id)
+      prev.filter((item) => item._id !== id && item.id !== id && item.vacancyId !== id)
     );
-    logActivity('delete', 'amber', 'Vacancy removed', `ID ${id}`);
-    showToast('Vacancy deleted.', 'info');
+    logActivity('delete', 'amber', 'Vacancy deleted (application history preserved)', target?.vacancyId || String(id));
+    showToast('Vacancy removed. Candidate application history preserved.', 'info');
   };
 
-  const toggleVacancyPublish = (id) => {
-    setVacancies((prev) =>
-      prev.map((item) =>
-        item._id === id || item.id === id
-          ? { ...item, published: !item.published }
-          : item
-      )
+  const submitApplicantForVacancy = (vacancy, candidateInput) => {
+    const eligibility = isVacancyOpenForApplications(vacancy);
+    if (!eligibility.open) {
+      showToast(eligibility.reason, 'error');
+      return { ok: false, error: eligibility.reason };
+    }
+
+    const duplicate = hasDuplicateApplication(
+      {
+        vacancyId: vacancy.vacancyId || vacancy.id,
+        email: candidateInput.email,
+        phone: candidateInput.phone,
+      },
+      applications
     );
-    showToast('Vacancy visibility updated.', 'info');
+    if (duplicate) {
+      const msg = `Duplicate blocked: ${duplicate.applicantName} (${duplicate.applicationId}) has already applied to ${vacancy.vacancyId}.`;
+      showToast(msg, 'error');
+      return { ok: false, error: msg };
+    }
+
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    const nextId = generateNextApplicationId(applications);
+    const nowIso = new Date().toISOString();
+    const record = normalizeApplicationRecord({
+      ...candidateInput,
+      id: nextId,
+      applicationId: nextId,
+      vacancyId: vacancy.vacancyId || vacancy.id,
+      vacancyTitle: vacancy.title,
+      department: vacancy.department,
+      appliedDate: nowIso.slice(0, 10),
+      status: 'New',
+      history: [
+        {
+          id: `HIST-${Date.now()}`,
+          previousStatus: null,
+          newStatus: 'New',
+          timestamp: nowIso,
+          actor,
+          remarks: candidateInput.remarks || 'Application logged via Recruitment Desk.',
+        },
+      ],
+    });
+
+    setApplications((prev) => [record, ...prev]);
+    logActivity('person_add', 'blue', 'New candidate application', `${record.applicantName} · ${vacancy.vacancyId}`);
+    showToast(`Application ${record.applicationId} added for ${record.applicantName}.`);
+    return { ok: true, application: record };
   };
 
-  const updateApplicantStatus = (vacancyId, applicantId, status) => {
-    setVacancies((prev) =>
-      prev.map((vac) => {
-        if (vac._id !== vacancyId && vac.id !== vacancyId) return vac;
-        return {
-          ...vac,
-          applicants: (vac.applicants || []).map((app) =>
-            app.id === applicantId ? { ...app, status } : app
-          ),
-        };
+  const transitionApplicant = (applicationId, nextStatus, remarks = '') => {
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    let updatedApp = null;
+    setApplications((prev) =>
+      prev.map((app) => {
+        if (app.id !== applicationId && app.applicationId !== applicationId) return app;
+        updatedApp = transitionApplicationStatus(app, nextStatus, actor, remarks);
+        return updatedApp;
       })
     );
-    showToast(`Applicant marked as ${status}.`);
+    if (updatedApp) {
+      logActivity(
+        'how_to_reg',
+        nextStatus === 'Selected' ? 'green' : nextStatus === 'Rejected' ? 'amber' : 'blue',
+        `Applicant ${nextStatus}`,
+        `${updatedApp.applicantName} · ${updatedApp.vacancyId}`
+      );
+      showToast(
+        `${updatedApp.applicantName} moved to ${nextStatus}.`,
+        nextStatus === 'Rejected' ? 'info' : 'success'
+      );
+    }
+    return updatedApp;
+  };
+
+  // Backward-compatible wrapper
+  const updateApplicantStatus = (vacancyId, applicantId, status) => {
+    transitionApplicant(applicantId, status);
+  };
+
+  const scheduleInterview = (applicant, vacancy, interviewInput) => {
+    if (!applicant) return null;
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    const record = createInterviewRecord(
+      {
+        ...interviewInput,
+        applicationId: applicant.applicationId || applicant.id,
+        applicantName: applicant.applicantName,
+        vacancyId: vacancy?.vacancyId || applicant.vacancyId,
+        vacancyTitle: vacancy?.title || applicant.vacancyTitle,
+      },
+      interviews
+    );
+    setInterviews((prev) => [record, ...prev]);
+
+    const remarks = `Scheduled ${record.interviewType} interview (${record.interviewId}) on ${record.date} (${record.startTime}–${record.endTime}) with ${record.interviewerName}. Notification confirmation recorded for future backend email/SMS dispatch.`;
+    setApplications((prev) =>
+      prev.map((app) =>
+        app.id === applicant.id || app.applicationId === applicant.applicationId
+          ? transitionApplicationStatus(app, 'Interview Scheduled', actor, remarks)
+          : app
+      )
+    );
+
+    logActivity(
+      'event_available',
+      'purple',
+      'Interview scheduled',
+      `${record.applicantName} · ${record.interviewType} (${record.date})`
+    );
+    showToast(`Interview ${record.interviewId} scheduled! Frontend confirmation logged for notification service.`);
+    return record;
+  };
+
+  const rescheduleInterview = (interviewId, updates) => {
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    let updated = null;
+    setInterviews((prev) =>
+      prev.map((item) => {
+        if (item.id !== interviewId && item.interviewId !== interviewId) return item;
+        updated = rescheduleInterviewRecord(item, updates);
+        return updated;
+      })
+    );
+    if (updated) {
+      setApplications((prev) =>
+        prev.map((app) => {
+          if (app.id !== updated.applicationId && app.applicationId !== updated.applicationId) {
+            return app;
+          }
+          const remarks = `Interview ${updated.interviewId} rescheduled to ${updated.date} (${updated.startTime}–${updated.endTime}). Frontend update confirmation recorded.`;
+          return transitionApplicationStatus(app, 'Interview Scheduled', actor, remarks);
+        })
+      );
+      logActivity('edit_calendar', 'blue', 'Interview rescheduled', `${updated.applicantName} · ${updated.date}`);
+      showToast(`Interview ${updated.interviewId} rescheduled.`);
+    }
+    return updated;
+  };
+
+  const cancelInterview = (interviewId, reason = '') => {
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    let cancelled = null;
+    setInterviews((prev) =>
+      prev.map((item) => {
+        if (item.id !== interviewId && item.interviewId !== interviewId) return item;
+        cancelled = cancelInterviewRecord(item, reason);
+        return cancelled;
+      })
+    );
+    if (cancelled) {
+      setApplications((prev) =>
+        prev.map((app) => {
+          if (app.id !== cancelled.applicationId && app.applicationId !== cancelled.applicationId) {
+            return app;
+          }
+          const entry = {
+            id: `HIST-${Date.now()}`,
+            previousStatus: app.status,
+            newStatus: 'Shortlisted',
+            timestamp: new Date().toISOString(),
+            actor,
+            remarks: `Interview ${cancelled.interviewId} cancelled (${reason || 'Admin action'}). Candidate returned to Shortlisted.`,
+          };
+          return normalizeApplicationRecord({
+            ...app,
+            status: 'Shortlisted',
+            history: [...(app.history || []), entry],
+          });
+        })
+      );
+      logActivity('event_busy', 'amber', 'Interview cancelled', `${cancelled.applicantName} · ${cancelled.interviewId}`);
+      showToast(`Interview ${cancelled.interviewId} cancelled.`, 'info');
+    }
+    return cancelled;
   };
 
   const generateReport = (reportInput) => {
@@ -1111,14 +1375,24 @@ export const HospitalProvider = ({ children }) => {
         vacancies,
         vacanciesLoading,
         vacanciesError,
+        applications,
+        interviews,
         loadVacancies,
         createVacancy,
         editVacancy,
+        duplicateVacancy,
+        setVacancyStatus,
         deleteVacancy,
         toggleVacancyPublish,
+        submitApplicantForVacancy,
+        transitionApplicant,
         updateApplicantStatus,
+        scheduleInterview,
+        rescheduleInterview,
+        cancelInterview,
         reports,
         generateReport,
+        transactions,
         activities,
         bedStats,
         updateWardsBeds,
