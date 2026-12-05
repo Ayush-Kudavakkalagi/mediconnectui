@@ -823,3 +823,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== PORTAL DENSITY & MOTION PREFERENCES ==================== */
+html[data-hp-density='compact'] .hp-main-content {
+  gap: 0.78rem;
+}
+
+html[data-hp-density='compact'] .hp-glass-card {
+  border-radius: 16px;
+}
+
+html[data-hp-animations='reduced'] *,
+html[data-hp-animations='reduced'] *::before,
+html[data-hp-animations='reduced'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}

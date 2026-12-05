@@ -1,265 +1,370 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHospital } from '../../shared/hooks/useHospital';
-import { Tabs } from '../../shared/components/navigation';
-import { Button, GlassCard } from '../../shared/components/ui-elements';
-import { FormInput, FormSelect } from '../../shared/components/formelements';
-import { AlertMessage } from '../../shared/components/feedback';
+import { downloadTextFile } from '../../shared/utils/formatters';
+import {
+  createDefaultSettings,
+  normalizeSettingsState,
+  validateSettingsBundle,
+} from '../../shared/services/hospitalSettingsService';
+import SettingsHeader from './components/SettingsHeader';
+import SettingsNavigation from './components/SettingsNavigation';
+import SettingsSaveBar from './components/SettingsSaveBar';
+import SettingsConfirmationModal from './components/SettingsConfirmationModal';
+import GeneralSettings from './components/GeneralSettings';
+import HospitalInformationSettings from './components/HospitalInformationSettings';
+import AccountProfileSettings from './components/AccountProfileSettings';
+import UserManagementSettings from './components/UserManagementSettings';
+import RolesPermissionsSettings from './components/RolesPermissionsSettings';
+import NotificationSettings from './components/NotificationSettings';
+import SecurityPrivacySettings from './components/SecurityPrivacySettings';
+import AppointmentSettings from './components/AppointmentSettings';
+import PatientSettings from './components/PatientSettings';
+import DoctorSettings from './components/DoctorSettings';
+import VacancySettings from './components/VacancySettings';
+import ReportsDataSettings from './components/ReportsDataSettings';
+import AppearanceSettings from './components/AppearanceSettings';
+import IntegrationsSettings from './components/IntegrationsSettings';
+import BackupMaintenanceSettings from './components/BackupMaintenanceSettings';
 import './settings.css';
 
+const CATEGORY_TO_SETTINGS_KEY = {
+  general: 'general',
+  account: 'account',
+  notifications: 'notifications',
+  security: 'security',
+  appointments: 'appointments',
+  patients: 'patients',
+  doctors: 'doctors',
+  vacancies: 'vacancies',
+  reports: 'reportsData',
+  appearance: 'appearance',
+};
+
 const Settings = () => {
-  const { hospitalProfile, updateProfile, settings, updateSettings, showToast } =
-    useHospital();
+  const {
+    hospitalProfile,
+    settings,
+    saveSettingsBundle,
+    portalUsers,
+    roles,
+    integrations,
+    securityEvents,
+    logSecurityEvent,
+    createPortalUser,
+    updatePortalUser,
+    togglePortalUserStatus,
+    removePortalUser,
+    saveRole,
+    duplicateRole,
+    deleteRole,
+    configureIntegration,
+    disconnectIntegration,
+    showToast,
+  } = useHospital();
 
-  const [activeTab, setActiveTab] = useState('account');
-  const [accountData, setAccountData] = useState({
-    adminName: hospitalProfile.adminName || '',
-    email: hospitalProfile.email || '',
-    number: hospitalProfile.number || '',
-  });
-  const [passwords, setPasswords] = useState({
-    current: '',
-    next: '',
-    confirm: '',
-  });
-  const [passwordError, setPasswordError] = useState('');
+  const [activeCategory, setActiveCategory] = useState('general');
+  const [draftSettings, setDraftSettings] = useState(() =>
+    normalizeSettingsState(settings, hospitalProfile)
+  );
+  const [draftProfile, setDraftProfile] = useState(() => ({ ...hospitalProfile }));
+  const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSaveAccount = (e) => {
-    e.preventDefault();
-    updateProfile(accountData);
+  const contentPaneRef = useRef(null);
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, action: '' });
+
+  useEffect(() => {
+    contentPaneRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeCategory]);
+
+  // Sync baseline when hospitalProfile or saved settings update externally
+  useEffect(() => {
+    setDraftSettings(normalizeSettingsState(settings, hospitalProfile));
+    setDraftProfile({ ...hospitalProfile });
+  }, [settings, hospitalProfile]);
+
+  const { dirtyCategories, changedCount } = useMemo(() => {
+    const dirty = new Set();
+    let count = 0;
+
+    Object.entries(CATEGORY_TO_SETTINGS_KEY).forEach(([catId, sKey]) => {
+      if (JSON.stringify(draftSettings[sKey]) !== JSON.stringify(settings[sKey])) {
+        dirty.add(catId);
+        count += 1;
+      }
+    });
+
+    if (JSON.stringify(draftProfile) !== JSON.stringify(hospitalProfile)) {
+      dirty.add('hospital');
+      count += 1;
+    }
+
+    return { dirtyCategories: dirty, changedCount: count };
+  }, [draftSettings, settings, draftProfile, hospitalProfile]);
+
+  const isDirty = dirtyCategories.size > 0;
+
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const handleUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleUnload);
+    return () => window.removeEventListener('beforeunload', handleUnload);
+  }, [isDirty]);
+
+  const departments = useMemo(
+    () =>
+      (hospitalProfile?.departments || [])
+        .map((d) => d?.name)
+        .filter(Boolean),
+    [hospitalProfile?.departments]
+  );
+
+  const handleSaveAll = async () => {
+    const validationErrors = validateSettingsBundle(draftSettings, draftProfile);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      const firstKey = Object.keys(validationErrors)[0] || '';
+      const prefix = firstKey.split('.')[0];
+      if ((prefix && CATEGORY_TO_SETTINGS_KEY[prefix]) || prefix === 'hospital') {
+        setActiveCategory(prefix);
+      }
+      showToast('Please fix the highlighted validation errors before saving.', 'error');
+      return;
+    }
+
+    setErrors({});
+    setIsSaving(true);
+    try {
+      const profileChanged =
+        JSON.stringify(draftProfile) !== JSON.stringify(hospitalProfile);
+      await saveSettingsBundle(draftSettings, profileChanged ? draftProfile : null);
+    } catch (err) {
+      showToast(err.message || 'Unable to save settings.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handlePasswordSubmit = (e) => {
-    e.preventDefault();
-    setPasswordError('');
-    if (!passwords.current || !passwords.next || !passwords.confirm) {
-      setPasswordError('Please fill in all password fields.');
-      return;
+  const handleDiscardEdits = () => {
+    setDraftSettings(normalizeSettingsState(settings, hospitalProfile));
+    setDraftProfile({ ...hospitalProfile });
+    setErrors({});
+    showToast('Unsaved modifications discarded.', 'info');
+  };
+
+  const handleResetToDefaults = () => {
+    const defaults = createDefaultSettings(hospitalProfile);
+    setDraftSettings(defaults);
+    setErrors({});
+    showToast('Draft reset to hospital defaults — click Save Changes to persist.', 'info');
+  };
+
+  const handleExportSettingsJson = () => {
+    const safeBundle = {
+      exportedAt: new Date().toISOString(),
+      hospitalName: draftProfile.name,
+      settings: draftSettings,
+    };
+    downloadTextFile(
+      'mediconnect-hospital-settings.json',
+      JSON.stringify(safeBundle, null, 2),
+      'application/json;charset=utf-8;'
+    );
+    showToast('Settings configuration JSON exported.');
+  };
+
+  const renderCategoryContent = () => {
+    switch (activeCategory) {
+      case 'general':
+        return (
+          <GeneralSettings
+            general={draftSettings.general}
+            errors={errors}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, general: next }))}
+          />
+        );
+      case 'hospital':
+        return (
+          <HospitalInformationSettings
+            profileDraft={draftProfile}
+            errors={errors}
+            onChange={setDraftProfile}
+            onShowToast={showToast}
+          />
+        );
+      case 'account':
+        return (
+          <AccountProfileSettings
+            account={draftSettings.account}
+            errors={errors}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, account: next }))}
+            onPasswordUpdated={() => {
+              logSecurityEvent('Password Change', 'Password updated after strength validation.');
+              showToast('Password updated securely!');
+            }}
+            onShowToast={showToast}
+          />
+        );
+      case 'users':
+        return (
+          <UserManagementSettings
+            users={portalUsers}
+            roles={roles}
+            departments={departments}
+            onCreateUser={createPortalUser}
+            onUpdateUser={updatePortalUser}
+            onToggleUserStatus={togglePortalUserStatus}
+            onRemoveUser={removePortalUser}
+            onShowToast={showToast}
+          />
+        );
+      case 'roles':
+        return (
+          <RolesPermissionsSettings
+            roles={roles}
+            users={portalUsers}
+            onSaveRole={saveRole}
+            onDuplicateRole={duplicateRole}
+            onDeleteRole={deleteRole}
+            onAssignRoleToUser={updatePortalUser}
+          />
+        );
+      case 'notifications':
+        return (
+          <NotificationSettings
+            notifications={draftSettings.notifications}
+            integrations={integrations}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, notifications: next }))}
+          />
+        );
+      case 'security':
+        return (
+          <SecurityPrivacySettings
+            security={draftSettings.security}
+            securityEvents={securityEvents}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, security: next }))}
+            onJumpToPassword={() => setActiveCategory('account')}
+            onShowToast={showToast}
+          />
+        );
+      case 'appointments':
+        return (
+          <AppointmentSettings
+            appointments={draftSettings.appointments}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, appointments: next }))}
+          />
+        );
+      case 'patients':
+        return (
+          <PatientSettings
+            patients={draftSettings.patients}
+            errors={errors}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, patients: next }))}
+          />
+        );
+      case 'doctors':
+        return (
+          <DoctorSettings
+            doctors={draftSettings.doctors}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, doctors: next }))}
+          />
+        );
+      case 'vacancies':
+        return (
+          <VacancySettings
+            vacancies={draftSettings.vacancies}
+            errors={errors}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, vacancies: next }))}
+          />
+        );
+      case 'reports':
+        return (
+          <ReportsDataSettings
+            reportsData={draftSettings.reportsData}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, reportsData: next }))}
+          />
+        );
+      case 'appearance':
+        return (
+          <AppearanceSettings
+            appearance={draftSettings.appearance}
+            onChange={(next) => setDraftSettings((p) => ({ ...p, appearance: next }))}
+          />
+        );
+      case 'integrations':
+        return (
+          <IntegrationsSettings
+            integrations={integrations}
+            onConfigureIntegration={configureIntegration}
+            onDisconnectIntegration={disconnectIntegration}
+          />
+        );
+      case 'backup':
+        return <BackupMaintenanceSettings onShowToast={showToast} />;
+      default:
+        return null;
     }
-    if (passwords.next.length < 6) {
-      setPasswordError('New password must be at least 6 characters.');
-      return;
-    }
-    if (passwords.next !== passwords.confirm) {
-      setPasswordError('New password and confirmation do not match.');
-      return;
-    }
-    setPasswords({ current: '', next: '', confirm: '' });
-    showToast('Account password updated securely!');
   };
 
   return (
-    <>
-      <div className="hp-page-header">
-        <div>
-          <h1 className="hp-page-title">Portal Settings</h1>
-          <p className="hp-page-subtitle">
-            Configure account preferences, password security, alerts, and hospital defaults.
-          </p>
+    <div className="hp-settings-page">
+      <SettingsHeader
+        isDirty={isDirty}
+        changedCount={changedCount}
+        isSaving={isSaving}
+        onSaveChanges={handleSaveAll}
+        onResetChanges={() => setConfirmDialog({ open: true, action: 'reset' })}
+        onDiscardChanges={() => setConfirmDialog({ open: true, action: 'discard' })}
+        onExportSettingsJson={handleExportSettingsJson}
+        onJumpToCategory={setActiveCategory}
+      />
+
+      <div className="hp-set-workspace">
+        <SettingsNavigation
+          activeCategory={activeCategory}
+          onSelectCategory={setActiveCategory}
+          dirtyCategories={dirtyCategories}
+        />
+
+        <div ref={contentPaneRef} className="hp-set-content-pane">
+          {renderCategoryContent()}
         </div>
       </div>
 
-      <Tabs
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: 'account', label: 'Account Settings', icon: 'manage_accounts' },
-          { id: 'password', label: 'Password', icon: 'lock' },
-          { id: 'notifications', label: 'Notifications', icon: 'notifications' },
-          { id: 'security', label: 'Security & Preferences', icon: 'security' },
-        ]}
+      <SettingsSaveBar
+        isDirty={isDirty}
+        changedCount={changedCount}
+        isSaving={isSaving}
+        onSave={handleSaveAll}
+        onDiscard={() => setConfirmDialog({ open: true, action: 'discard' })}
+        onReset={() => setConfirmDialog({ open: true, action: 'reset' })}
       />
 
-      <GlassCard className="hp-settings-card">
-        {activeTab === 'account' && (
-          <form onSubmit={handleSaveAccount} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div className="hp-form-grid-2">
-              <FormInput
-                id="setAdmin"
-                label="Administrator Name"
-                icon="person"
-                value={accountData.adminName}
-                onChange={(e) =>
-                  setAccountData((p) => ({ ...p, adminName: e.target.value }))
-                }
-              />
-              <FormInput
-                id="setEmail"
-                label="Primary Login Email"
-                type="email"
-                icon="mail"
-                value={accountData.email}
-                onChange={(e) =>
-                  setAccountData((p) => ({ ...p, email: e.target.value }))
-                }
-              />
-            </div>
-            <FormInput
-              id="setPhone"
-              label="Administrator Phone"
-              icon="call"
-              value={accountData.number}
-              onChange={(e) =>
-                setAccountData((p) => ({ ...p, number: e.target.value }))
-              }
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Button type="submit" icon="save">
-                Save Account Settings
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {activeTab === 'password' && (
-          <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: 520 }}>
-            {passwordError && <AlertMessage type="error">{passwordError}</AlertMessage>}
-            <FormInput
-              id="currPass"
-              type="password"
-              label="Current Password"
-              icon="lock"
-              value={passwords.current}
-              onChange={(e) =>
-                setPasswords((p) => ({ ...p, current: e.target.value }))
-              }
-            />
-            <FormInput
-              id="newPass"
-              type="password"
-              label="New Password"
-              icon="key"
-              value={passwords.next}
-              onChange={(e) =>
-                setPasswords((p) => ({ ...p, next: e.target.value }))
-              }
-            />
-            <FormInput
-              id="confirmPass"
-              type="password"
-              label="Confirm New Password"
-              icon="verified_user"
-              value={passwords.confirm}
-              onChange={(e) =>
-                setPasswords((p) => ({ ...p, confirm: e.target.value }))
-              }
-            />
-            <div>
-              <Button type="submit" icon="lock_reset">
-                Update Password
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {activeTab === 'notifications' && (
-          <div className="hp-toggle-list">
-            <div className="hp-toggle-row">
-              <div>
-                <strong>Email Notifications</strong>
-                <small>Receive daily summaries of hospital appointments and doctor shifts.</small>
-              </div>
-              <label className="hp-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.emailAlerts}
-                  onChange={(e) => updateSettings({ emailAlerts: e.target.checked })}
-                />
-                <span className="hp-switch-slider" />
-              </label>
-            </div>
-
-            <div className="hp-toggle-row">
-              <div>
-                <strong>SMS Alerts</strong>
-                <small>Instant text notifications for emergency shift acceptances.</small>
-              </div>
-              <label className="hp-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.smsAlerts}
-                  onChange={(e) => updateSettings({ smsAlerts: e.target.checked })}
-                />
-                <span className="hp-switch-slider" />
-              </label>
-            </div>
-
-            <div className="hp-toggle-row">
-              <div>
-                <strong>Vacancy Applicant Alerts</strong>
-                <small>Notify immediately whenever a verified doctor applies to a vacancy.</small>
-              </div>
-              <label className="hp-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.vacancyAlerts}
-                  onChange={(e) => updateSettings({ vacancyAlerts: e.target.checked })}
-                />
-                <span className="hp-switch-slider" />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'security' && (
-          <div className="hp-toggle-list">
-            <div className="hp-toggle-row">
-              <div>
-                <strong>Two-Factor Authentication (2FA)</strong>
-                <small>Require verification code on new browser sign-ins.</small>
-              </div>
-              <label className="hp-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.twoFactorAuth}
-                  onChange={(e) =>
-                    updateSettings({ twoFactorAuth: e.target.checked })
-                  }
-                />
-                <span className="hp-switch-slider" />
-              </label>
-            </div>
-
-            <div className="hp-toggle-row">
-              <div>
-                <strong>Auto-Approve Pre-Verified Physicians</strong>
-                <small>Prioritize verified MediConnect doctors for urgent shifts.</small>
-              </div>
-              <label className="hp-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.autoApproveVerified}
-                  onChange={(e) =>
-                    updateSettings({ autoApproveVerified: e.target.checked })
-                  }
-                />
-                <span className="hp-switch-slider" />
-              </label>
-            </div>
-
-            <div className="hp-form-grid-2" style={{ marginTop: '0.5rem' }}>
-              <FormSelect
-                id="sessionTimeout"
-                label="Session Timeout (Minutes)"
-                options={['15', '30', '60', '120']}
-                value={settings.sessionTimeout}
-                onChange={(e) =>
-                  updateSettings({ sessionTimeout: e.target.value })
-                }
-              />
-              <FormSelect
-                id="defaultShift"
-                label="Default Shift Duration"
-                options={['6 Hours', '8 Hours', '12 Hours', '24 Hours']}
-                value={settings.defaultShiftHours}
-                onChange={(e) =>
-                  updateSettings({ defaultShiftHours: e.target.value })
-                }
-              />
-            </div>
-          </div>
-        )}
-      </GlassCard>
-    </>
+      <SettingsConfirmationModal
+        isOpen={confirmDialog.open}
+        onClose={() => setConfirmDialog({ open: false, action: '' })}
+        title={
+          confirmDialog.action === 'discard'
+            ? 'Discard Unsaved Changes'
+            : 'Reset Settings to Defaults'
+        }
+        icon="restart_alt"
+        confirmVariant={confirmDialog.action === 'discard' ? 'danger' : 'primary'}
+        confirmLabel={confirmDialog.action === 'discard' ? 'Discard Edits' : 'Reset to Defaults'}
+        message={
+          confirmDialog.action === 'discard'
+            ? `Discard all ${changedCount} unsaved setting modifications and restore your last saved configuration?`
+            : 'Reset application settings draft back to MediConnect hospital defaults? You can still review before clicking Save Changes.'
+        }
+        onConfirm={() => {
+          if (confirmDialog.action === 'discard') handleDiscardEdits();
+          else handleResetToDefaults();
+        }}
+      />
+    </div>
   );
 };
 

@@ -63,6 +63,23 @@ import {
   normalizePatientRecord,
   savePersistedPatients,
 } from '../../shared/services/hospitalPatientService';
+import {
+  applyAppearancePreferences,
+  loadPersistedSettings,
+  normalizeSettingsState,
+  savePersistedSettings,
+} from '../../shared/services/hospitalSettingsService';
+import {
+  createPortalUserRecord,
+  loadPersistedPortalUsers,
+  loadPersistedRoles,
+  savePersistedPortalUsers,
+  savePersistedRoles,
+} from '../../shared/services/hospitalPermissionService';
+import {
+  loadPersistedIntegrations,
+  savePersistedIntegrations,
+} from '../../shared/services/hospitalIntegrationService';
 import { useToast } from '../../shared/hooks/useToast';
 
 export const HospitalProvider = ({ children }) => {
@@ -100,16 +117,21 @@ export const HospitalProvider = ({ children }) => {
     ],
   });
 
-  const [settings, setSettings] = useState({
-    emailAlerts: true,
-    smsAlerts: true,
-    vacancyAlerts: true,
-    twoFactorAuth: false,
-    autoApproveVerified: false,
-    sessionTimeout: '30',
-    defaultShiftHours: '8 Hours',
-    workingDays: 'Mon – Sat',
-  });
+  const [settings, setSettings] = useState(() =>
+    loadPersistedSettings(loadPersistedHospitalProfile())
+  );
+  const [portalUsers, setPortalUsers] = useState(() => loadPersistedPortalUsers());
+  const [roles, setRoles] = useState(() => loadPersistedRoles());
+  const [integrations, setIntegrations] = useState(() => loadPersistedIntegrations());
+  const [securityEvents, setSecurityEvents] = useState(() => [
+    {
+      id: `SEC-${Date.now()}`,
+      type: 'Successful Login',
+      detail: 'Authenticated portal session active',
+      timestamp: new Date().toISOString(),
+      actor: loadPersistedHospitalProfile().adminName || 'Hospital Admin',
+    },
+  ]);
 
   const [notifications, setNotifications] = useState([
     { id: 'N-1', text: 'New appointment booked by Rahul Sharma', time: '2m ago', unread: true },
@@ -213,6 +235,22 @@ export const HospitalProvider = ({ children }) => {
   useEffect(() => {
     savePersistedInterviews(interviews);
   }, [interviews]);
+
+  useEffect(() => {
+    savePersistedPortalUsers(portalUsers);
+  }, [portalUsers]);
+
+  useEffect(() => {
+    savePersistedRoles(roles);
+  }, [roles]);
+
+  useEffect(() => {
+    savePersistedIntegrations(integrations);
+  }, [integrations]);
+
+  useEffect(() => {
+    applyAppearancePreferences(settings.appearance);
+  }, [settings.appearance]);
 
   const addAppointment = (appt) => {
     const conflict = hasDoctorSlotConflict({
@@ -1292,9 +1330,171 @@ export const HospitalProvider = ({ children }) => {
     showToast('Hospital report generated!');
   };
 
-  const updateSettings = (updates) => {
-    setSettings((prev) => ({ ...prev, ...updates }));
+  const logSecurityEvent = useCallback(
+    (type, detail) => {
+      setSecurityEvents((prev) => [
+        {
+          id: `SEC-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          type,
+          detail,
+          timestamp: new Date().toISOString(),
+          actor: hospitalProfile.adminName || 'Hospital Admin',
+        },
+        ...prev.slice(0, 29),
+      ]);
+    },
+    [hospitalProfile.adminName]
+  );
+
+  const updateSettings = async (updates) => {
+    const merged = normalizeSettingsState(
+      { ...settings, ...updates },
+      hospitalProfile
+    );
+    await savePersistedSettings(merged);
+    setSettings(merged);
     showToast('Preferences saved successfully!');
+    return merged;
+  };
+
+  const saveSettingsBundle = async (nextSettings, nextHospitalProfile = null) => {
+    const normalizedSettings = normalizeSettingsState(
+      {
+        ...nextSettings,
+        emailAlerts: Boolean(nextSettings.notifications?.channels?.email),
+        smsAlerts: Boolean(nextSettings.notifications?.channels?.sms),
+        twoFactorAuth: Boolean(nextSettings.security?.twoFactorEnabled),
+        sessionTimeout: nextSettings.security?.sessionTimeout || '30',
+        workingDays: nextSettings.appointments?.workingDays || 'Mon – Sat',
+      },
+      nextHospitalProfile || hospitalProfile
+    );
+
+    await savePersistedSettings(normalizedSettings);
+    setSettings(normalizedSettings);
+
+    if (nextHospitalProfile) {
+      const nextProf = {
+        ...hospitalProfile,
+        ...nextHospitalProfile,
+        adminName: normalizedSettings.account?.fullName || nextHospitalProfile.adminName || hospitalProfile.adminName,
+        adminEmail: normalizedSettings.account?.email || nextHospitalProfile.adminEmail || hospitalProfile.adminEmail,
+        adminNumber: normalizedSettings.account?.phone || nextHospitalProfile.adminNumber || hospitalProfile.adminNumber,
+      };
+      await saveHospitalProfileData(nextProf);
+      setHospitalProfile(nextProf);
+    }
+
+    logSecurityEvent('Profile Update', 'Hospital portal configuration updated and persisted.');
+    logActivity('settings', 'blue', 'Settings saved', 'Portal configuration updated');
+    showToast('Settings saved successfully!');
+    return normalizedSettings;
+  };
+
+  const createPortalUser = (userInput) => {
+    const dup = portalUsers.find(
+      (u) => u.email.toLowerCase() === userInput.email.trim().toLowerCase()
+    );
+    if (dup) {
+      showToast(`A user with email ${userInput.email} already exists.`, 'error');
+      return null;
+    }
+    const record = createPortalUserRecord(userInput, portalUsers);
+    setPortalUsers((prev) => [record, ...prev]);
+    logSecurityEvent('Permission Changes', `Added dev user record ${record.fullName} (${record.role})`);
+    showToast(`${record.fullName} added to dev directory (email invite requires backend relay).`, 'info');
+    return record;
+  };
+
+  const updatePortalUser = (userId, updates) => {
+    setPortalUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, ...updates } : u))
+    );
+    logSecurityEvent('Permission Changes', `Updated portal user ${userId}`);
+    showToast('User details updated.');
+  };
+
+  const togglePortalUserStatus = (userId) => {
+    setPortalUsers((prev) =>
+      prev.map((u) => {
+        if (u.id !== userId) return u;
+        const nextStatus = u.status === 'Active' ? 'Inactive' : 'Active';
+        return { ...u, status: nextStatus };
+      })
+    );
+    logSecurityEvent('Permission Changes', `Toggled activation state for user ${userId}`);
+    showToast('User status updated.', 'info');
+  };
+
+  const removePortalUser = (userId) => {
+    setPortalUsers((prev) => prev.filter((u) => u.id !== userId));
+    logSecurityEvent('Permission Changes', `Removed portal user ${userId}`);
+    showToast('User removed from portal directory.', 'info');
+  };
+
+  const saveRole = (roleInput) => {
+    setRoles((prev) => {
+      const exists = prev.some((r) => r.id === roleInput.id);
+      if (exists) {
+        return prev.map((r) => (r.id === roleInput.id ? roleInput : r));
+      }
+      return [...prev, roleInput];
+    });
+    logSecurityEvent('Permission Changes', `Saved role matrix: ${roleInput.name}`);
+    showToast(`Role "${roleInput.name}" permissions updated.`);
+  };
+
+  const duplicateRole = (sourceRole) => {
+    const cloned = {
+      ...sourceRole,
+      id: `role-${Date.now()}`,
+      name: `${sourceRole.name} (Copy)`,
+      isSystemProtected: false,
+      permissions: JSON.parse(JSON.stringify(sourceRole.permissions)),
+    };
+    setRoles((prev) => [...prev, cloned]);
+    showToast(`Duplicated role as "${cloned.name}".`, 'info');
+    return cloned;
+  };
+
+  const deleteRole = (roleId) => {
+    const target = roles.find((r) => r.id === roleId);
+    if (target?.isSystemProtected) {
+      showToast('System protected roles cannot be deleted.', 'error');
+      return;
+    }
+    setRoles((prev) => prev.filter((r) => r.id !== roleId));
+    logSecurityEvent('Permission Changes', `Deleted custom role ${target?.name || roleId}`);
+    showToast('Custom role removed.', 'info');
+  };
+
+  const configureIntegration = (id, config) => {
+    setIntegrations((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: config.connectNow ? 'Configured (Dev Mode)' : item.status,
+              endpointHint: config.endpointHint || item.endpointHint,
+              hasStoredSecret: Boolean(config.secretInput || item.hasStoredSecret),
+            }
+          : item
+      )
+    );
+    logSecurityEvent('Profile Update', `Updated integration settings for ${id}`);
+    showToast('Integration metadata saved safely (credentials masked).', 'info');
+  };
+
+  const disconnectIntegration = (id) => {
+    setIntegrations((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: 'Not Configured', endpointHint: '', hasStoredSecret: false }
+          : item
+      )
+    );
+    logSecurityEvent('Permission Changes', `Disconnected integration ${id}`);
+    showToast('Integration disconnected.', 'info');
   };
 
   const addSupportTicket = (ticketInput) => {
@@ -1398,6 +1598,21 @@ export const HospitalProvider = ({ children }) => {
         updateWardsBeds,
         settings,
         updateSettings,
+        saveSettingsBundle,
+        portalUsers,
+        roles,
+        integrations,
+        securityEvents,
+        logSecurityEvent,
+        createPortalUser,
+        updatePortalUser,
+        togglePortalUserStatus,
+        removePortalUser,
+        saveRole,
+        duplicateRole,
+        deleteRole,
+        configureIntegration,
+        disconnectIntegration,
         tickets,
         addSupportTicket,
         notifications,
