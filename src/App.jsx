@@ -3,26 +3,26 @@ import Home from './components/Home';
 import Navbar from './components/Navbar';
 import About from './components/About';
 import ContactUs from './components/ContactUs';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import HospRegForm from './components/Hospital/HospRegForm';
 import HospLogin from './components/Hospital/HospLogin';
 import Hospital from './components/Hospital/Hospital';
 import DocRegForm from './components/Doctors/DocRegForm';
 import DocLogin from './components/Doctors/DocLogin';
 import Doctor from './components/Doctors/Doctor';
-import DocDashboard from './components/Doctors/DocDashboard';
-import Logout from './components/Logout';
-import DisplayVacancies from './components/Doctors/DisplayVacancies';
 import Footer from './components/footer';
 import { hospitalRoutes } from './hospital/hospital-routes';
+import { doctorRoutes } from './doctor/doctor-routes';
 
 function AppRoutes() {
   const location = useLocation();
-  const isHospitalPortal = location.pathname.startsWith('/HospDashboard');
+  const isPortalRoute =
+    location.pathname.startsWith('/HospDashboard') ||
+    location.pathname.startsWith('/DoctorDashboard');
 
   return (
     <>
-      {!isHospitalPortal && <Navbar home="Home" about="About Us" />}
+      {!isPortalRoute && <Navbar home="Home" about="About Us" />}
 
       <Routes>
         <Route
@@ -76,16 +76,11 @@ function AppRoutes() {
         <Route path="/DocLogin" element={<DocLogin />} />
 
         {hospitalRoutes}
+        {doctorRoutes}
 
         <Route
           path="/DocDashboard"
-          element={
-            <>
-              <DocDashboard />
-              <DisplayVacancies />
-              <Logout />
-            </>
-          }
+          element={<Navigate to="/DoctorDashboard" replace />}
         />
       </Routes>
     </>

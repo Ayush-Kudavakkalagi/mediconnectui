@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import doctorsTeamBg from '../../assets/doctors-team-bg.jpg';
+import { authenticateDoctor } from '../../doctor/services/doctorAuthService';
 
 const docLoginHighlights = [
   {
@@ -52,8 +53,8 @@ const DocLogin = () => {
     let formErrors = {};
     const { email, password } = data;
 
-    if (!email) formErrors.email = 'Email is required';
-    if (!password) formErrors.password = 'Password is required';
+    if (!email.trim()) formErrors.email = 'Email is required';
+    if (!password.trim()) formErrors.password = 'Password is required';
 
     if (Object.keys(formErrors).length > 0) {
       setError(formErrors);
@@ -62,36 +63,13 @@ const DocLogin = () => {
 
     setSubmitting(true);
     try {
-      const response = await fetch('http://localhost:5555/DocReg', {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      const authResult = await authenticateDoctor(email, password);
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch doctors data');
-      }
-
-      const result = await response.json();
-
-      const doctor = result.data.find(
-        (item) => item.email === email && item.password === password
-      );
-
-      if (doctor) {
-        const token = result.token;
-        localStorage.setItem('userToken', token);
-
-        const doctorDetails = {
-          name: doctor.name,
-          email: doctor.email,
-          number: doctor.number,
-        };
-        localStorage.setItem('doctorDetails', JSON.stringify(doctorDetails));
-
-        alert('Login successful!');
-        navigate('/DocDashboard');
+      if (authResult) {
+        if (!authResult.isDemo) {
+          alert('Login successful!');
+        }
+        navigate('/DoctorDashboard');
 
         setData({
           email: '',
@@ -103,7 +81,10 @@ const DocLogin = () => {
       }
     } catch (err) {
       console.error('Error logging in:', err);
-      alert(`Error: ${err.message}`);
+      setError({
+        email: '',
+        password: err.message || 'Unable to authenticate doctor session.',
+      });
     } finally {
       setSubmitting(false);
     }
