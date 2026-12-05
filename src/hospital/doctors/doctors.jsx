@@ -1,405 +1,404 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useHospital } from '../../shared/hooks/useHospital';
-import { Badge, Button, GlassCard } from '../../shared/components/ui-elements';
+import { useDebounce } from '../../shared/hooks/useDebounce';
+import { ConfirmDialog } from '../../shared/components/modals';
 import {
-  FileUpload,
-  FormInput,
-  FormSelect,
-  SearchInput,
-} from '../../shared/components/formelements';
-import { EmptyState } from '../../shared/components/feedback';
-import { Modal } from '../../shared/components/modals';
-import { getInitials } from '../../shared/utils/formatters';
+  computeDoctorLiveAvailability,
+  exportDoctorsToCsv,
+  EXTRA_DEPARTMENTS,
+  findConflictingAppointments,
+  getTodayIsoDate,
+  loadDoctorViewPreference,
+  matchesExperienceRange,
+  saveDoctorViewPreference,
+} from '../../shared/services/hospitalDoctorService';
+import DoctorsHeader from './components/DoctorsHeader';
+import DoctorStats from './components/DoctorStats';
+import DoctorTabs from './components/DoctorTabs';
+import DoctorFilters from './components/DoctorFilters';
+import DoctorGrid from './components/DoctorGrid';
+import DoctorList from './components/DoctorList';
+import DoctorRegistrationModal from './components/DoctorRegistrationModal';
+import DoctorProfile from './components/DoctorProfile';
 import './doctors.css';
 
-const availabilityTone = {
-  Available: 'green',
-  'In Consultation': 'blue',
-  'On Leave': 'amber',
+const INITIAL_FILTERS = {
+  search: '',
+  department: '',
+  specialization: '',
+  experienceRange: '',
+  availability: '',
+  consultationType: '',
 };
 
-const emptyDoctor = {
-  name: '',
-  specialization: 'Cardiology',
-  qualification: '',
-  experience: '',
-  phone: '',
-  email: '',
-  availability: 'Available',
-  avatar: '',
-  credentialName: '',
-};
+const CORE_DEPARTMENTS = [
+  'Cardiology',
+  'Neurology',
+  'Orthopedics',
+  'Pediatrics',
+  'Dermatology',
+  'General Medicine',
+  'Gynecology',
+  ...EXTRA_DEPARTMENTS,
+];
 
 const Doctors = () => {
-  const { doctors, addDoctor, updateDoctor, toggleDoctorActive } = useHospital();
+  const navigate = useNavigate();
+  const {
+    hospitalProfile,
+    doctors,
+    appointments,
+    addDoctor,
+    updateDoctor,
+    toggleDoctorStatus,
+    updateDoctorSchedule,
+    addDoctorLeave,
+    updateDoctorLeaveStatus,
+    removeDoctorLeave,
+    addDoctorDocument,
+    replaceDoctorDocument,
+    updateDoctorDocumentVerification,
+    removeDoctorDocument,
+  } = useHospital();
 
-  const [search, setSearch] = useState('');
-  const [availabilityFilter, setAvailabilityFilter] = useState('');
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [formValues, setFormValues] = useState(emptyDoctor);
-  const [errors, setErrors] = useState({});
-  const [viewDoctor, setViewDoctor] = useState(null);
-  const [avatarFileName, setAvatarFileName] = useState('');
+  const [viewMode, setViewMode] = useState(() => loadDoctorViewPreference());
+  const [activeTab, setActiveTab] = useState('all');
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const debouncedSearch = useDebounce(filters.search, 160);
+
+  const [regModalOpen, setRegModalOpen] = useState(false);
+  const [editingDoctor, setEditingDoctor] = useState(null);
+  const [viewDoctorId, setViewDoctorId] = useState(null);
+  const [profileTab, setProfileTab] = useState('overview');
+  const [statusConfirmTarget, setStatusConfirmTarget] = useState(null);
+
+  const todayIso = getTodayIsoDate();
+
+  const handleChangeViewMode = (mode) => {
+    setViewMode(mode);
+    saveDoctorViewPreference(mode);
+  };
+
+  const departments = useMemo(() => {
+    const set = new Set(CORE_DEPARTMENTS);
+    (hospitalProfile?.departments || []).forEach((d) => {
+      if (d?.name) set.add(d.name);
+    });
+    doctors.forEach((d) => {
+      if (d?.department) set.add(d.department);
+    });
+    return Array.from(set);
+  }, [hospitalProfile?.departments, doctors]);
+
+  const specializations = useMemo(() => {
+    const set = new Set();
+    doctors.forEach((d) => {
+      if (
+        !filters.department ||
+        d.department === filters.department
+      ) {
+        if (d.specialization) set.add(d.specialization);
+        (d.professionalInfo?.additionalSpecializations || []).forEach((s) =>
+          set.add(s)
+        );
+      }
+    });
+    if (set.size === 0) {
+      departments.forEach((dept) => set.add(dept));
+    }
+    return Array.from(set);
+  }, [doctors, filters.department, departments]);
+
+  const tabCounts = useMemo(() => {
+    let available = 0;
+    let onLeave = 0;
+    let inactive = 0;
+
+    doctors.forEach((doc) => {
+      const live = computeDoctorLiveAvailability(doc, appointments, todayIso);
+      if (live === 'Inactive') {
+        inactive += 1;
+      } else if (live === 'On Leave') {
+        onLeave += 1;
+      } else {
+        available += 1;
+      }
+    });
+
+    return {
+      all: doctors.length,
+      available,
+      on_leave: onLeave,
+      inactive,
+    };
+  }, [doctors, appointments, todayIso]);
+
+  const tabScopedDoctors = useMemo(() => {
+    if (activeTab === 'available') {
+      return doctors.filter((doc) => {
+        const live = computeDoctorLiveAvailability(doc, appointments, todayIso);
+        return live === 'Available' || live === 'Busy';
+      });
+    }
+    if (activeTab === 'on_leave') {
+      return doctors.filter(
+        (doc) => computeDoctorLiveAvailability(doc, appointments, todayIso) === 'On Leave'
+      );
+    }
+    if (activeTab === 'inactive') {
+      return doctors.filter(
+        (doc) => computeDoctorLiveAvailability(doc, appointments, todayIso) === 'Inactive'
+      );
+    }
+    return doctors;
+  }, [doctors, appointments, activeTab, todayIso]);
 
   const filteredDoctors = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return doctors.filter((d) => {
-      const matchesQ =
+    const q = debouncedSearch.trim().toLowerCase();
+
+    return tabScopedDoctors.filter((doc) => {
+      const live = computeDoctorLiveAvailability(doc, appointments, todayIso);
+
+      const matchesSearch =
         !q ||
-        d.name.toLowerCase().includes(q) ||
-        d.specialization.toLowerCase().includes(q) ||
-        d.qualification.toLowerCase().includes(q);
-      const matchesAvail =
-        !availabilityFilter || d.availability === availabilityFilter;
-      return matchesQ && matchesAvail;
+        String(doc.name || '').toLowerCase().includes(q) ||
+        String(doc.doctorId || doc.id || '').toLowerCase().includes(q) ||
+        String(doc.specialization || '').toLowerCase().includes(q) ||
+        String(doc.qualification || '').toLowerCase().includes(q);
+
+      const matchesDept =
+        !filters.department || doc.department === filters.department;
+
+      const matchesSpec =
+        !filters.specialization ||
+        doc.specialization === filters.specialization ||
+        (doc.professionalInfo?.additionalSpecializations || []).includes(
+          filters.specialization
+        );
+
+      const matchesExp = matchesExperienceRange(
+        doc.experienceYears,
+        filters.experienceRange
+      );
+
+      const matchesAvail = !filters.availability || live === filters.availability;
+
+      const consultMode = doc.consultationInfo?.consultationType || 'Both';
+      const matchesConsult =
+        !filters.consultationType ||
+        consultMode === filters.consultationType ||
+        (filters.consultationType !== 'Both' && consultMode === 'Both');
+
+      return (
+        matchesSearch &&
+        matchesDept &&
+        matchesSpec &&
+        matchesExp &&
+        matchesAvail &&
+        matchesConsult
+      );
     });
-  }, [doctors, search, availabilityFilter]);
+  }, [tabScopedDoctors, debouncedSearch, filters, appointments, todayIso]);
 
-  const openAdd = () => {
-    setEditingId(null);
-    setFormValues(emptyDoctor);
-    setAvatarFileName('');
-    setErrors({});
-    setFormOpen(true);
+  const hasActiveFilters = Boolean(
+    filters.search ||
+      filters.department ||
+      filters.specialization ||
+      filters.experienceRange ||
+      filters.availability ||
+      filters.consultationType
+  );
+
+  const handleChangeFilter = (key, val) => {
+    setFilters((prev) => ({
+      ...prev,
+      [key]: val,
+      ...(key === 'department' ? { specialization: '' } : {}),
+    }));
   };
 
-  const openEdit = (doc) => {
-    setEditingId(doc.id);
-    setFormValues({
-      name: doc.name,
-      specialization: doc.specialization,
-      qualification: doc.qualification,
-      experience: doc.experience,
-      phone: doc.phone,
-      email: doc.email,
-      availability: doc.availability,
-      avatar: doc.avatar || '',
-      credentialName: doc.credentialName || '',
-    });
-    setAvatarFileName(doc.avatar ? 'Profile photo uploaded' : '');
-    setErrors({});
-    setFormOpen(true);
+  const handleClearFilters = () => setFilters(INITIAL_FILTERS);
+
+  const openAddModal = () => {
+    setEditingDoctor(null);
+    setRegModalOpen(true);
   };
 
-  const handlePhotoSelect = (file) => {
-    setAvatarFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFormValues((prev) => ({ ...prev, avatar: String(reader.result || '') }));
-    };
-    reader.readAsDataURL(file);
+  const openEditModal = (doctor) => {
+    setEditingDoctor(doctor);
+    setRegModalOpen(true);
   };
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    const errs = {};
-    if (!formValues.name.trim()) errs.name = 'Doctor name is required';
-    if (!formValues.qualification.trim())
-      errs.qualification = 'Qualifications are required';
-    if (!formValues.email.trim()) errs.email = 'Email is required';
-
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs);
-      return;
-    }
-
-    if (editingId) {
-      updateDoctor(editingId, formValues);
+  const handleSaveDoctor = (payload, editId) => {
+    if (editId) {
+      updateDoctor(editId, payload, `${payload.name} profile updated.`);
     } else {
-      addDoctor(formValues);
+      addDoctor(payload);
     }
-    setFormOpen(false);
   };
+
+  const handleOpenProfile = (doctor, initialTab = 'overview') => {
+    setViewDoctorId(doctor.id);
+    setProfileTab(initialTab);
+  };
+
+  const handleOpenAppointmentInModule = (appt) => {
+    navigate('/HospDashboard/appointments', {
+      state: { viewAppointmentId: appt.id },
+    });
+  };
+
+  const handleOpenPatientInModule = (patientId) => {
+    navigate('/HospDashboard/patients', {
+      state: { viewPatientId: patientId },
+    });
+  };
+
+  const activeProfileDoctor = useMemo(
+    () => doctors.find((d) => d.id === viewDoctorId) || null,
+    [doctors, viewDoctorId]
+  );
+
+  const deactivationConflictCount = useMemo(() => {
+    if (!statusConfirmTarget) return 0;
+    const isInactive =
+      statusConfirmTarget.employmentInfo?.status === 'Inactive' ||
+      !statusConfirmTarget.active;
+    if (isInactive) return 0;
+    return findConflictingAppointments(
+      statusConfirmTarget,
+      todayIso,
+      '2099-12-31',
+      appointments
+    ).length;
+  }, [statusConfirmTarget, todayIso, appointments]);
+
+  const targetIsInactive = statusConfirmTarget
+    ? statusConfirmTarget.employmentInfo?.status === 'Inactive' ||
+      !statusConfirmTarget.active
+    : false;
 
   return (
-    <>
-      <div className="hp-page-header">
-        <div>
-          <h1 className="hp-page-title">Hospital Doctors</h1>
-          <p className="hp-page-subtitle">
-            Manage physician profiles, uploaded credentials, availability, and active roster status.
-          </p>
-        </div>
-
-        <Button icon="person_add" onClick={openAdd}>
-          Add Doctor
-        </Button>
-      </div>
-
-      <GlassCard className="hp-toolbar">
-        <div className="hp-toolbar-filters">
-          <SearchInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search doctor name, specialty, qualification..."
-          />
-          <FormSelect
-            id="docAvailFilter"
-            value={availabilityFilter}
-            placeholder="All Availability"
-            options={['Available', 'In Consultation', 'On Leave']}
-            onChange={(e) => setAvailabilityFilter(e.target.value)}
-          />
-        </div>
-      </GlassCard>
-
-      {filteredDoctors.length > 0 ? (
-        <div className="hp-doctors-grid">
-          {filteredDoctors.map((doc) => (
-            <GlassCard key={doc.id} className="hp-doctor-card" interactive>
-              <div className="hp-doctor-head">
-                <div className="hp-doctor-avatar">
-                  {doc.avatar ? (
-                    <img src={doc.avatar} alt={doc.name} />
-                  ) : (
-                    getInitials(doc.name)
-                  )}
-                </div>
-                <div>
-                  <h2 className="hp-doctor-name">{doc.name}</h2>
-                  <div className="hp-doctor-spec">{doc.specialization}</div>
-                </div>
-              </div>
-
-              <div className="hp-doctor-badges">
-                <Badge tone={availabilityTone[doc.availability] || 'blue'}>
-                  {doc.availability}
-                </Badge>
-                <Badge tone={doc.active ? 'green' : 'gray'}>
-                  {doc.active ? 'Active Profile' : 'Inactive'}
-                </Badge>
-              </div>
-
-              <div className="hp-doctor-meta">
-                <div>
-                  <span className="material-symbols-outlined">school</span>
-                  <span>{doc.qualification}</span>
-                </div>
-                <div>
-                  <span className="material-symbols-outlined">work_history</span>
-                  <span>{doc.experience || 'Experienced'}</span>
-                </div>
-                <div>
-                  <span className="material-symbols-outlined">description</span>
-                  <span>{doc.credentialName || 'Credentials on file'}</span>
-                </div>
-              </div>
-
-              <div className="hp-doctor-actions">
-                <Button
-                  size="sm"
-                  variant="glass"
-                  icon="visibility"
-                  onClick={() => setViewDoctor(doc)}
-                >
-                  Details
-                </Button>
-                <Button
-                  size="sm"
-                  variant="glass"
-                  icon="edit"
-                  onClick={() => openEdit(doc)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant={doc.active ? 'danger' : 'primary'}
-                  icon={doc.active ? 'person_off' : 'check_circle'}
-                  onClick={() => toggleDoctorActive(doc.id)}
-                >
-                  {doc.active ? 'Deactivate' : 'Activate'}
-                </Button>
-              </div>
-            </GlassCard>
-          ))}
-        </div>
-      ) : (
-        <GlassCard style={{ padding: '1.5rem' }}>
-          <EmptyState
-            icon="stethoscope"
-            title="No doctors match your filters"
-            description="Try adding a doctor profile or resetting your search filters."
-          />
-        </GlassCard>
-      )}
-
-      {/* Add / Edit Doctor Modal */}
-      <Modal
-        isOpen={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editingId ? 'Edit Doctor Profile' : 'Add Doctor to Hospital'}
-        icon="stethoscope"
-        size="lg"
-      >
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-          <div className="hp-form-grid-2">
-            <FormInput
-              id="docName"
-              label="Doctor Full Name *"
-              icon="person"
-              placeholder="e.g. Dr. Rohan Kapoor"
-              value={formValues.name}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, name: e.target.value }))
-              }
-              error={errors.name}
-            />
-            <FormSelect
-              id="docSpec"
-              label="Specialization"
-              icon="medical_services"
-              options={[
-                'Cardiology',
-                'General Medicine',
-                'Orthopedics',
-                'Pediatrics',
-                'Neurology',
-                'Dermatology',
-                'Radiology',
-              ]}
-              value={formValues.specialization}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, specialization: e.target.value }))
-              }
-            />
-          </div>
-
-          <div className="hp-form-grid-2">
-            <FormInput
-              id="docQual"
-              label="Qualifications *"
-              icon="school"
-              placeholder="e.g. MBBS, MD"
-              value={formValues.qualification}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, qualification: e.target.value }))
-              }
-              error={errors.qualification}
-            />
-            <FormInput
-              id="docExp"
-              label="Experience"
-              icon="work_history"
-              placeholder="e.g. 8 Years"
-              value={formValues.experience}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, experience: e.target.value }))
-              }
-            />
-          </div>
-
-          <div className="hp-form-grid-2">
-            <FormInput
-              id="docEmail"
-              label="Email *"
-              type="email"
-              icon="mail"
-              value={formValues.email}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, email: e.target.value }))
-              }
-              error={errors.email}
-            />
-            <FormInput
-              id="docPhone"
-              label="Contact Phone"
-              icon="call"
-              value={formValues.phone}
-              onChange={(e) =>
-                setFormValues((p) => ({ ...p, phone: e.target.value }))
-              }
-            />
-          </div>
-
-          <FormSelect
-            id="docAvail"
-            label="Availability"
-            options={['Available', 'In Consultation', 'On Leave']}
-            value={formValues.availability}
-            onChange={(e) =>
-              setFormValues((p) => ({ ...p, availability: e.target.value }))
+    <div className="hp-doctors-page">
+      {!activeProfileDoctor ? (
+        <>
+          <DoctorsHeader
+            totalCount={doctors.length}
+            viewMode={viewMode}
+            onChangeViewMode={handleChangeViewMode}
+            onAddNewDoctor={openAddModal}
+            onExportCsv={() =>
+              exportDoctorsToCsv(filteredDoctors, hospitalProfile?.name)
             }
           />
 
-          <div className="hp-form-grid-2">
-            <FileUpload
-              id="docAvatarFile"
-              label="Profile Photo"
-              accept="image/*"
-              fileName={avatarFileName}
-              hint="PNG or JPG"
-              onFileSelect={handlePhotoSelect}
-            />
-            <FileUpload
-              id="docCredentialFile"
-              label="Qualifications & Credentials"
-              accept=".pdf,.png,.jpg,.jpeg"
-              fileName={formValues.credentialName}
-              hint="License / Degree PDF"
-              onFileSelect={(file) =>
-                setFormValues((p) => ({ ...p, credentialName: file.name }))
-              }
-            />
-          </div>
+          <DoctorStats doctors={doctors} appointments={appointments} />
 
-          <div className="hp-modal-actions">
-            <Button type="button" variant="glass" onClick={() => setFormOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" icon="save">
-              {editingId ? 'Save Profile' : 'Add Doctor'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+          <DoctorTabs
+            activeTab={activeTab}
+            counts={tabCounts}
+            onChangeTab={setActiveTab}
+            departments={departments}
+            quickDepartment={filters.department}
+            onQuickDepartmentChange={(dept) =>
+              handleChangeFilter('department', dept)
+            }
+          />
 
-      {/* View Doctor Details Modal */}
-      <Modal
-        isOpen={Boolean(viewDoctor)}
-        onClose={() => setViewDoctor(null)}
-        title="Doctor Profile Details"
-        icon="badge"
-      >
-        {viewDoctor && (
-          <div className="hp-detail-list">
-            <div className="hp-detail-item">
-              <small>Name</small>
-              <strong>{viewDoctor.name}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Specialization</small>
-              <strong>{viewDoctor.specialization}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Qualification</small>
-              <strong>{viewDoctor.qualification}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Experience</small>
-              <strong>{viewDoctor.experience || '—'}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Email</small>
-              <strong>{viewDoctor.email}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Phone</small>
-              <strong>{viewDoctor.phone || '—'}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Availability</small>
-              <strong>{viewDoctor.availability}</strong>
-            </div>
-            <div className="hp-detail-item">
-              <small>Credential File</small>
-              <strong>{viewDoctor.credentialName || 'Verified'}</strong>
-            </div>
-          </div>
-        )}
-      </Modal>
-    </>
+          <DoctorFilters
+            filters={filters}
+            onChangeFilter={handleChangeFilter}
+            onClearFilters={handleClearFilters}
+            departments={departments}
+            specializations={specializations}
+            hasActiveFilters={hasActiveFilters}
+          />
+
+          {viewMode === 'list' ? (
+            <DoctorList
+              doctors={filteredDoctors}
+              appointments={appointments}
+              onClearFilters={hasActiveFilters ? handleClearFilters : undefined}
+              onAddNew={openAddModal}
+              onViewProfile={handleOpenProfile}
+              onEdit={openEditModal}
+              onToggleStatus={(doc) => setStatusConfirmTarget(doc)}
+            />
+          ) : (
+            <DoctorGrid
+              doctors={filteredDoctors}
+              appointments={appointments}
+              onClearFilters={hasActiveFilters ? handleClearFilters : undefined}
+              onAddNew={openAddModal}
+              onViewProfile={handleOpenProfile}
+              onEdit={openEditModal}
+              onToggleStatus={(doc) => setStatusConfirmTarget(doc)}
+            />
+          )}
+        </>
+      ) : (
+        <DoctorProfile
+          doctor={activeProfileDoctor}
+          activeTab={profileTab}
+          onChangeTab={setProfileTab}
+          onBack={() => setViewDoctorId(null)}
+          appointments={appointments}
+          departments={departments}
+          onEditProfile={openEditModal}
+          onToggleStatus={(doc) => setStatusConfirmTarget(doc)}
+          onUpdateDoctor={updateDoctor}
+          onUpdateSchedule={updateDoctorSchedule}
+          onAddLeave={addDoctorLeave}
+          onUpdateLeaveStatus={updateDoctorLeaveStatus}
+          onRemoveLeave={removeDoctorLeave}
+          onAddDocument={addDoctorDocument}
+          onReplaceDocument={replaceDoctorDocument}
+          onVerifyDocument={updateDoctorDocumentVerification}
+          onRemoveDocument={removeDoctorDocument}
+          onOpenAppointmentInModule={handleOpenAppointmentInModule}
+          onOpenPatientInModule={handleOpenPatientInModule}
+        />
+      )}
+
+      {/* Register / Edit Doctor Modal */}
+      <DoctorRegistrationModal
+        isOpen={regModalOpen}
+        onClose={() => {
+          setRegModalOpen(false);
+          setEditingDoctor(null);
+        }}
+        editingDoctor={editingDoctor}
+        doctors={doctors}
+        departments={departments}
+        onSaveDoctor={handleSaveDoctor}
+      />
+
+      {/* Deactivate / Reactivate Confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(statusConfirmTarget)}
+        onClose={() => setStatusConfirmTarget(null)}
+        onConfirm={() => toggleDoctorStatus(statusConfirmTarget.id)}
+        title={
+          targetIsInactive
+            ? 'Reactivate Doctor Profile'
+            : 'Deactivate Doctor Profile'
+        }
+        message={
+          targetIsInactive
+            ? `Reactivate ${statusConfirmTarget?.name} (${statusConfirmTarget?.doctorId}) so their consultation slots become bookable again?`
+            : `Deactivate ${statusConfirmTarget?.name} (${statusConfirmTarget?.doctorId})? Historical appointments and records remain safely preserved, new bookings will be blocked${
+                deactivationConflictCount > 0
+                  ? `, and ${deactivationConflictCount} upcoming appointment(s) should be reviewed for physician reassignment`
+                  : ''
+              }.`
+        }
+        confirmLabel={
+          targetIsInactive ? 'Reactivate Doctor' : 'Deactivate Doctor'
+        }
+        confirmVariant={targetIsInactive ? 'primary' : 'danger'}
+      />
+    </div>
   );
 };
 

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useHospital } from '../../shared/hooks/useHospital';
 import { useDebounce } from '../../shared/hooks/useDebounce';
 import { ConfirmDialog } from '../../shared/components/modals';
@@ -31,6 +31,7 @@ const INITIAL_FILTERS = {
 };
 
 const Patients = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const {
     hospitalProfile,
@@ -55,6 +56,15 @@ const Patients = () => {
   const [viewPatientId, setViewPatientId] = useState(null);
   const [profileTab, setProfileTab] = useState('overview');
   const [statusConfirmTarget, setStatusConfirmTarget] = useState(null);
+
+  useEffect(() => {
+    const state = location.state;
+    if (state?.viewPatientId) {
+      setViewPatientId(state.viewPatientId);
+      setProfileTab(state.tab || 'overview');
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   const tabCounts = useMemo(() => {
     let active = 0;

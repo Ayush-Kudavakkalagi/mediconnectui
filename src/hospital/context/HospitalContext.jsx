@@ -17,10 +17,16 @@ import {
 import {
   initialActivities,
   initialApplicantsByVacancy,
-  initialDoctors,
   initialReports,
   initialSupportTickets,
 } from '../../shared/services/mockHospitalData';
+import {
+  generateNextDoctorIds,
+  loadPersistedDoctors,
+  normalizeDoctorRecord,
+  savePersistedDoctors,
+  summarizeWeeklySchedule,
+} from '../../shared/services/hospitalDoctorService';
 import {
   createAppointmentRecord,
   hasDoctorSlotConflict,
@@ -49,7 +55,7 @@ export const HospitalProvider = ({ children }) => {
     loadPersistedAppointments()
   );
   const [patients, setPatients] = useState(() => loadPersistedPatients());
-  const [doctors, setDoctors] = useState(initialDoctors);
+  const [doctors, setDoctors] = useState(() => loadPersistedDoctors());
   const [vacancies, setVacancies] = useState([]);
   const [vacanciesLoading, setVacanciesLoading] = useState(false);
   const [vacanciesError, setVacanciesError] = useState('');
@@ -215,6 +221,10 @@ export const HospitalProvider = ({ children }) => {
   useEffect(() => {
     savePersistedPatients(patients);
   }, [patients]);
+
+  useEffect(() => {
+    savePersistedDoctors(doctors);
+  }, [doctors]);
 
   const addAppointment = (appt) => {
     const conflict = hasDoctorSlotConflict({
@@ -642,30 +652,274 @@ export const HospitalProvider = ({ children }) => {
   const deletePatient = (id) => togglePatientStatus(id, 'Deactivated via directory');
 
   const addDoctor = (doctor) => {
-    const newDoc = {
+    const ids = generateNextDoctorIds(doctors);
+    const nowIso = new Date().toISOString();
+    const newDoc = normalizeDoctorRecord({
       ...doctor,
-      id: `DOC-${Math.floor(300 + Math.random() * 700)}`,
-      active: true,
-    };
+      id: ids.id,
+      doctorId: ids.doctorId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
     setDoctors((prev) => [newDoc, ...prev]);
-    logActivity('stethoscope', 'teal', 'Doctor added to roster', doctor.name);
-    showToast('Doctor profile added!');
+    logActivity(
+      'stethoscope',
+      'teal',
+      newDoc.isDraft ? 'Doctor draft saved' : 'Doctor added to roster',
+      `${newDoc.name} (${newDoc.doctorId})`
+    );
+    showToast(
+      newDoc.isDraft
+        ? `Doctor draft ${newDoc.doctorId} saved.`
+        : `${newDoc.name} (${newDoc.doctorId}) registered successfully!`
+    );
+    return newDoc;
   };
 
-  const updateDoctor = (id, updates) => {
+  const updateDoctor = (id, updates, message = 'Doctor profile updated.') => {
+    const nowIso = new Date().toISOString();
+    let updatedDoc = null;
     setDoctors((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updates } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        updatedDoc = normalizeDoctorRecord({
+          ...item,
+          ...updates,
+          id: item.id,
+          doctorId: item.doctorId,
+          updatedAt: nowIso,
+        });
+        return updatedDoc;
+      })
     );
-    showToast('Doctor profile updated.');
+    logActivity('stethoscope', 'blue', 'Doctor profile updated', updates.name || id);
+    showToast(message);
+    return updatedDoc;
   };
 
-  const toggleDoctorActive = (id) => {
+  const toggleDoctorStatus = (id, nextStatusOverride = null) => {
+    let targetName = '';
+    let resolvedStatus = '';
+    const nowIso = new Date().toISOString();
+
     setDoctors((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, active: !item.active } : item
-      )
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        targetName = item.name;
+        const currentEmp = item.employmentInfo?.status || (item.active ? 'Active' : 'Inactive');
+        resolvedStatus =
+          nextStatusOverride || (currentEmp === 'Inactive' ? 'Active' : 'Inactive');
+        return normalizeDoctorRecord({
+          ...item,
+          active: resolvedStatus !== 'Inactive',
+          availability:
+            resolvedStatus === 'Inactive'
+              ? 'Inactive'
+              : resolvedStatus === 'On Leave'
+              ? 'On Leave'
+              : 'Available',
+          employmentInfo: {
+            ...(item.employmentInfo || {}),
+            status: resolvedStatus,
+          },
+          updatedAt: nowIso,
+        });
+      })
     );
-    showToast('Doctor status updated.', 'info');
+    logActivity(
+      resolvedStatus === 'Inactive' ? 'person_off' : 'check_circle',
+      resolvedStatus === 'Inactive' ? 'amber' : 'teal',
+      `Doctor marked ${resolvedStatus}`,
+      targetName || id
+    );
+    showToast(
+      `${targetName || id} is now ${resolvedStatus}.`,
+      resolvedStatus === 'Inactive' ? 'info' : 'success'
+    );
+  };
+
+  const toggleDoctorActive = (id) => toggleDoctorStatus(id);
+
+  const updateDoctorSchedule = (id, scheduleUpdates, slotMinutes) => {
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const mergedSched = {
+          ...(item.schedule || {}),
+          ...scheduleUpdates,
+        };
+        if (mergedSched.weeklyAvailability) {
+          mergedSched.workingDays = summarizeWeeklySchedule(
+            mergedSched.weeklyAvailability
+          );
+        }
+        return normalizeDoctorRecord({
+          ...item,
+          consultationInfo: slotMinutes
+            ? { ...(item.consultationInfo || {}), consultationDuration: Number(slotMinutes) }
+            : item.consultationInfo,
+          schedule: mergedSched,
+          updatedAt: nowIso,
+        });
+      })
+    );
+    logActivity('calendar_month', 'blue', 'Doctor schedule updated', id);
+    showToast('Doctor consultation schedule updated.');
+  };
+
+  const addDoctorLeave = (doctorId, leaveInput) => {
+    const nowIso = new Date().toISOString();
+    const leaveRecord = {
+      id: `LV-${Date.now()}`,
+      createdAt: nowIso,
+      ...leaveInput,
+    };
+
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        const nextLeaves = [leaveRecord, ...(item.schedule?.leavePeriods || [])];
+        return normalizeDoctorRecord({
+          ...item,
+          schedule: {
+            ...(item.schedule || {}),
+            leavePeriods: nextLeaves,
+          },
+          updatedAt: nowIso,
+        });
+      })
+    );
+    logActivity('event_busy', 'amber', 'Doctor leave recorded', `${leaveInput.type} (${leaveInput.startDate})`);
+    showToast('Leave record added.');
+    return leaveRecord;
+  };
+
+  const updateDoctorLeaveStatus = (doctorId, leaveId, nextStatus) => {
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        const nextLeaves = (item.schedule?.leavePeriods || []).map((lv) =>
+          lv.id === leaveId ? { ...lv, status: nextStatus } : lv
+        );
+        return normalizeDoctorRecord({
+          ...item,
+          schedule: {
+            ...(item.schedule || {}),
+            leavePeriods: nextLeaves,
+          },
+          updatedAt: nowIso,
+        });
+      })
+    );
+    showToast(`Leave marked as ${nextStatus}.`, nextStatus === 'Approved' ? 'info' : 'success');
+  };
+
+  const removeDoctorLeave = (doctorId, leaveId) => {
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        return normalizeDoctorRecord({
+          ...item,
+          schedule: {
+            ...(item.schedule || {}),
+            leavePeriods: (item.schedule?.leavePeriods || []).filter(
+              (lv) => lv.id !== leaveId
+            ),
+          },
+          updatedAt: nowIso,
+        });
+      })
+    );
+    showToast('Leave entry removed.', 'info');
+  };
+
+  const addDoctorDocument = (doctorId, docEntry) => {
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: `DOC-FILE-${Date.now()}`,
+      uploadDate: nowIso.slice(0, 10),
+      uploadedBy: actor,
+      verificationStatus: 'Pending',
+      ...docEntry,
+    };
+
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        return normalizeDoctorRecord({
+          ...item,
+          documents: [record, ...(item.documents || [])],
+          updatedAt: nowIso,
+        });
+      })
+    );
+    logActivity('upload_file', 'purple', 'Doctor credential uploaded', docEntry.name);
+    showToast(`Document "${docEntry.name}" uploaded.`);
+    return record;
+  };
+
+  const replaceDoctorDocument = (doctorId, docId, docEntry) => {
+    const actor = hospitalProfile.adminName || 'Hospital Admin';
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        const nextDocs = (item.documents || []).map((d) =>
+          d.id === docId
+            ? {
+                ...d,
+                ...docEntry,
+                uploadDate: nowIso.slice(0, 10),
+                uploadedBy: actor,
+                verificationStatus: 'Pending',
+              }
+            : d
+        );
+        return normalizeDoctorRecord({
+          ...item,
+          documents: nextDocs,
+          updatedAt: nowIso,
+        });
+      })
+    );
+    showToast('Doctor document replaced.');
+  };
+
+  const updateDoctorDocumentVerification = (doctorId, docId, verificationStatus) => {
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        const nextDocs = (item.documents || []).map((d) =>
+          d.id === docId ? { ...d, verificationStatus } : d
+        );
+        return normalizeDoctorRecord({
+          ...item,
+          documents: nextDocs,
+          updatedAt: nowIso,
+        });
+      })
+    );
+    showToast(`Document marked ${verificationStatus}.`);
+  };
+
+  const removeDoctorDocument = (doctorId, docId) => {
+    const nowIso = new Date().toISOString();
+    setDoctors((prev) =>
+      prev.map((item) => {
+        if (item.id !== doctorId) return item;
+        return normalizeDoctorRecord({
+          ...item,
+          documents: (item.documents || []).filter((d) => d.id !== docId),
+          updatedAt: nowIso,
+        });
+      })
+    );
+    showToast('Document deleted.', 'info');
   };
 
   const createVacancy = async (formValues) => {
@@ -844,7 +1098,16 @@ export const HospitalProvider = ({ children }) => {
         doctors,
         addDoctor,
         updateDoctor,
+        toggleDoctorStatus,
         toggleDoctorActive,
+        updateDoctorSchedule,
+        addDoctorLeave,
+        updateDoctorLeaveStatus,
+        removeDoctorLeave,
+        addDoctorDocument,
+        replaceDoctorDocument,
+        updateDoctorDocumentVerification,
+        removeDoctorDocument,
         vacancies,
         vacanciesLoading,
         vacanciesError,

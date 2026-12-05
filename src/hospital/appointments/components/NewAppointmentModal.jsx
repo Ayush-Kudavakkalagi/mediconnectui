@@ -16,6 +16,7 @@ import {
   CONSULTATION_MODES,
   formatLocalIsoDate,
   generateDoctorTimeSlots,
+  getDoctorSlotAvailabilityReason,
 } from '../../../shared/services/hospitalAppointmentService';
 import { isValidEmail, isValidPhone } from '../../../shared/utils/validators';
 
@@ -158,6 +159,14 @@ const NewAppointmentModal = ({
       doctors.find((d) => d.id === doctorId) ||
       null,
     [departmentDoctors, doctors, doctorId]
+  );
+
+  const slotUnavailableReason = useMemo(
+    () =>
+      selectedDoctor && appointmentDate
+        ? getDoctorSlotAvailabilityReason(selectedDoctor, appointmentDate)
+        : '',
+    [selectedDoctor, appointmentDate]
   );
 
   const availableSlots = useMemo(
@@ -578,9 +587,13 @@ const NewAppointmentModal = ({
               <AlertMessage type="info">
                 Select a department and doctor to load configured consultation slots.
               </AlertMessage>
-            ) : !selectedDoctor.active || selectedDoctor.availability === 'On Leave' ? (
+            ) : slotUnavailableReason ? (
               <AlertMessage type="error">
-                {selectedDoctor.name} is currently unavailable ({selectedDoctor.availability}). Select another doctor or update their roster availability first.
+                {selectedDoctor.name}: {slotUnavailableReason}. Choose another date or active physician.
+              </AlertMessage>
+            ) : availableSlots.length === 0 ? (
+              <AlertMessage type="info">
+                No bookable time slots available for this schedule window.
               </AlertMessage>
             ) : (
               <div className="hp-appt-slots-grid" role="listbox" aria-label="Doctor time slots">

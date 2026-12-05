@@ -11,6 +11,7 @@ import { formatDate } from '../../../shared/utils/formatters';
 import {
   formatLocalIsoDate,
   generateDoctorTimeSlots,
+  getDoctorSlotAvailabilityReason,
 } from '../../../shared/services/hospitalAppointmentService';
 
 const RescheduleModal = ({
@@ -48,6 +49,11 @@ const RescheduleModal = ({
       ) || null
     );
   }, [appointment, doctors]);
+
+  const unavailableReason = useMemo(() => {
+    if (!doctor || !nextDate) return '';
+    return getDoctorSlotAvailabilityReason(doctor, nextDate);
+  }, [doctor, nextDate]);
 
   const slots = useMemo(() => {
     if (!doctor || !nextDate || !appointment) return [];
@@ -132,9 +138,9 @@ const RescheduleModal = ({
 
         <div className="hp-form-group">
           <label className="hp-form-label">Available Doctor Slots *</label>
-          {!doctor || !doctor.active || doctor.availability === 'On Leave' ? (
+          {!doctor || unavailableReason ? (
             <AlertMessage type="error">
-              Doctor is currently unavailable for rescheduling.
+              {unavailableReason || 'Doctor is currently unavailable for rescheduling.'}
             </AlertMessage>
           ) : (
             <div className="hp-appt-slots-grid">

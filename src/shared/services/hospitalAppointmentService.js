@@ -1,5 +1,6 @@
 import { downloadTextFile, formatDate } from '../utils/formatters.js';
 import { initialAppointments } from './mockHospitalData.js';
+import { getDoctorDaySchedule } from './hospitalDoctorService.js';
 
 const APPOINTMENTS_STORAGE_KEY = 'mediconnect_hospital_appointments_v2';
 
@@ -207,6 +208,11 @@ export const hasDoctorSlotConflict = ({
   );
 };
 
+export const getDoctorSlotAvailabilityReason = (doctor, dateStr) => {
+  const daySched = getDoctorDaySchedule(doctor, dateStr);
+  return daySched.bookable ? '' : daySched.reason || 'Doctor unavailable';
+};
+
 export const generateDoctorTimeSlots = ({
   doctor,
   dateStr,
@@ -214,22 +220,35 @@ export const generateDoctorTimeSlots = ({
   excludeAppointmentId = null,
 }) => {
   if (!doctor || !dateStr) return [];
-  if (!doctor.active || doctor.availability === 'On Leave') {
+  const daySchedule = getDoctorDaySchedule(doctor, dateStr);
+  if (!daySchedule.bookable) {
     return [];
   }
 
-  const schedule = doctor.schedule || {
-    startHour: '09:00',
-    endHour: '17:00',
-    slotMinutes: 30,
-  };
-
-  const startMins = parseTimeToMinutes(schedule.startHour || '09:00');
-  const endMins = parseTimeToMinutes(schedule.endHour || '17:00');
-  const step = Number(schedule.slotMinutes) || 30;
+  const startMins = parseTimeToMinutes(daySchedule.startTime || '09:00');
+  const endMins = parseTimeToMinutes(daySchedule.endTime || '17:00');
+  const step = Number(daySchedule.slotMinutes) || 30;
+  const breakStartMins = daySchedule.breakStart
+    ? parseTimeToMinutes(daySchedule.breakStart)
+    : -1;
+  const breakEndMins = daySchedule.breakEnd
+    ? parseTimeToMinutes(daySchedule.breakEnd)
+    : -1;
+  const maxSlots = Number(daySchedule.maxSlots) || 32;
 
   const slots = [];
   for (let mins = startMins; mins + step <= endMins; mins += step) {
+    if (
+      breakStartMins >= 0 &&
+      breakEndMins > breakStartMins &&
+      mins < breakEndMins &&
+      mins + step > breakStartMins
+    ) {
+      continue;
+    }
+
+    if (slots.length >= maxSlots) break;
+
     const slotStart = formatMinutesTo12Hour(mins);
     const slotEnd = formatMinutesTo12Hour(mins + step);
     const conflict = hasDoctorSlotConflict({
